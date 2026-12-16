@@ -8,7 +8,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Separator } from '@/components/ui/separator'
 import { Toaster } from '@/components/ui/toaster'
 import { useToast } from '@/hooks/use-toast'
-import { Loader2, Send, Database } from 'lucide-react'
+import { Loader2, Send, Database, Trash2, RefreshCw, ShieldCheck } from 'lucide-react'
 import './App.css'
 
 interface ArchiveFormData {
@@ -22,11 +22,34 @@ interface ArchiveFormData {
   updated: boolean
 }
 
-const API_BASE_URL = 'https://myarchives-backend.onrender.com'
+interface ArchiveRecord {
+  id: string
+  number: number
+  timestamp: string
+  created_at: string
+  metadata?: {
+    source?: string
+    location?: string
+    unit?: string
+    device_id?: string
+    battery_level?: number
+    calibrated?: boolean
+    updated?: boolean
+  }
+}
+
+const configuredApiBaseUrl = import.meta.env.VITE_API_BASE_URL as string | undefined
+const API_BASE_URL = configuredApiBaseUrl === 'same-origin'
+  ? ''
+  : (configuredApiBaseUrl ?? 'https://myarchives-backend.onrender.com').replace(/\/$/, '')
+const ARCHIVE_DEMO = import.meta.env.VITE_ARCHIVE_DEMO === 'true'
 
 function App() {
   const [isLoading, setIsLoading] = useState(false)
   const [createdArchives, setCreatedArchives] = useState<string[]>([])
+  const [archiveFeed, setArchiveFeed] = useState<ArchiveRecord[]>([])
+  const [feedLoading, setFeedLoading] = useState(false)
+  const [deletingId, setDeletingId] = useState<string | null>(null)
   const [backendStatus, setBackendStatus] = useState<'checking' | 'online' | 'offline'>('checking')
   const { toast } = useToast()
   
@@ -53,6 +76,37 @@ function App() {
   const calibratedValue = watch('calibrated')
   const updatedValue = watch('updated')
 
+  const loadArchives = async () => {
+    setFeedLoading(true)
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/archives`, {
+        headers: { 'Accept': 'application/json' },
+        cache: 'no-cache'
+      })
+      if (!response.ok) throw new Error(`Archive feed returned ${response.status}`)
+      const data = await response.json()
+      setArchiveFeed(Array.isArray(data.data) ? data.data.slice(0, 6) : [])
+    } catch (error) {
+      console.error('Failed to load archive feed:', error)
+    } finally {
+      setFeedLoading(false)
+    }
+  }
+
+  const deleteArchive = async (id: string) => {
+    setDeletingId(id)
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/archives/${id}`, { method: 'DELETE' })
+      if (!response.ok) throw new Error(`Delete returned ${response.status}`)
+      toast({ title: 'Archive deleted', description: id, duration: 3500 })
+      await loadArchives()
+    } catch (error) {
+      toast({ title: 'Delete failed', description: error instanceof Error ? error.message : 'Unknown error', variant: 'destructive' })
+    } finally {
+      setDeletingId(null)
+    }
+  }
+
   // Check backend health on component mount
   useEffect(() => {
     const checkBackendHealth = async () => {
@@ -74,6 +128,7 @@ function App() {
         if (response.ok) {
           setBackendStatus('online')
           console.log('Backend is online!')
+          void loadArchives()
         } else {
           console.log('Backend responded with error status:', response.status)
           setBackendStatus('offline')
@@ -108,7 +163,7 @@ function App() {
           location: data.location,
           unit: data.unit,
           device_id: data.device_id,
-          ...(data.battery_level && { battery_level: Number(data.battery_level) }),
+          ...(data.battery_level !== undefined && !Number.isNaN(data.battery_level) ? { battery_level: Number(data.battery_level) } : {}),
           calibrated: data.calibrated,
           updated: data.updated
         }
@@ -135,16 +190,16 @@ function App() {
         let errorMessage = 'Failed to submit data'
         
         if (response.status === 400) {
-          errorMessage = `Validation Error: ${responseData.message || 'Invalid data provided'}`
+          errorMessage = `Validation Error: ${responseData.error || responseData.message || 'Invalid data provided'}`
           if (responseData.errors) {
             errorMessage += `\nDetails: ${JSON.stringify(responseData.errors, null, 2)}`
           }
         } else if (response.status === 404) {
           errorMessage = `Endpoint not found: Please check if the server is running on ${API_BASE_URL}`
         } else if (response.status === 500) {
-          errorMessage = `Server Error: ${responseData.message || 'Internal server error'}`
+          errorMessage = `Server Error: ${responseData.error || responseData.message || 'Internal server error'}`
         } else if (response.status >= 400) {
-          errorMessage = `HTTP ${response.status}: ${responseData.message || response.statusText}`
+          errorMessage = `HTTP ${response.status}: ${responseData.error || responseData.message || response.statusText}`
         }
 
         throw new Error(errorMessage)
@@ -163,6 +218,7 @@ function App() {
       })
 
       console.log('Success response:', responseData)
+      await loadArchives()
 
     } catch (error) {
       console.error('Error submitting archive data:', error)
@@ -231,10 +287,10 @@ function App() {
         <CardHeader className="text-center">
           <CardTitle className="text-3xl font-bold text-gray-800 flex items-center justify-center gap-2">
             <Database className="h-8 w-8 text-indigo-600" />
-            Archive Data Submission
+            MyArchives sensor intake
           </CardTitle>
           <CardDescription className="text-lg">
-            Create new archive entries with detailed metadata
+            Validate, submit and inspect telemetry archive entries through a real API workflow
           </CardDescription>
           
           {/* Backend Status Indicator */}
@@ -249,7 +305,7 @@ function App() {
               backendStatus === 'offline' ? 'text-red-600' : 
               'text-yellow-600'
             }`}>
-              Backend {backendStatus === 'checking' ? 'Checking...' : backendStatus === 'online' ? 'Online' : 'Offline'}
+              {ARCHIVE_DEMO ? 'Demo API' : 'Backend'} {backendStatus === 'checking' ? 'Checking...' : backendStatus === 'online' ? 'Online' : 'Offline'}
             </span>
             {backendStatus === 'offline' && (
               <Button
@@ -444,23 +500,56 @@ function App() {
 
           <div className="mt-6 p-4 bg-gray-50 rounded-lg">
             <p className="text-sm text-gray-600 text-center">
-              <strong>Endpoint:</strong> <code>POST {API_BASE_URL}/api/archives</code>
+              <strong>Endpoint:</strong> <code>POST {API_BASE_URL || window.location.origin}/api/archives</code>
             </p>
           </div>
 
-          {/* Recently Created Archives */}
-          {createdArchives.length > 0 && (
-            <div className="mt-6 p-4 bg-green-50 border border-green-200 rounded-lg">
-              <h4 className="text-sm font-semibold text-green-800 mb-2">Recently Created Archives:</h4>
-              <div className="space-y-1">
-                {createdArchives.map((id, index) => (
-                  <div key={id} className="text-xs text-green-700 font-mono bg-green-100 px-2 py-1 rounded">
-                    {index + 1}. {id}
+          {/* Live archive feed */}
+          <div className="mt-6 rounded-lg border bg-white/70 p-4 shadow-sm">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <div>
+                <h4 className="text-sm font-semibold text-gray-800">Live archive feed</h4>
+                <p className="text-xs text-gray-500">Newest records returned by GET /api/archives</p>
+              </div>
+              <Button type="button" variant="outline" size="sm" onClick={loadArchives} disabled={feedLoading}>
+                <RefreshCw className={`mr-2 h-3.5 w-3.5 ${feedLoading ? 'animate-spin' : ''}`} />
+                Refresh
+              </Button>
+            </div>
+            {archiveFeed.length === 0 ? (
+              <p className="rounded bg-gray-50 p-3 text-center text-xs text-gray-500">{feedLoading ? 'Loading archive records…' : 'No archive records loaded yet'}</p>
+            ) : (
+              <div className="space-y-2">
+                {archiveFeed.map((archive) => (
+                  <div key={archive.id} className="grid grid-cols-[1fr_auto] items-center gap-3 rounded-lg border bg-gray-50 px-3 py-2">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <span className="font-mono text-sm font-semibold text-indigo-700">{archive.number}{archive.metadata?.unit ? ` ${archive.metadata.unit}` : ''}</span>
+                        <span className="truncate text-xs font-medium text-gray-700">{archive.metadata?.device_id ?? 'unknown-device'}</span>
+                        <span className="text-xs text-gray-500">{archive.metadata?.location ?? 'unknown-location'}</span>
+                      </div>
+                      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-gray-500">
+                        <span className="font-mono">{archive.id}</span>
+                        <span>{new Date(archive.created_at).toLocaleTimeString()}</span>
+                        {archive.metadata?.battery_level !== undefined && <span>{archive.metadata.battery_level}% battery</span>}
+                        {archive.metadata?.calibrated && <span>calibrated</span>}
+                      </div>
+                    </div>
+                    <Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-red-600 hover:bg-red-50 hover:text-red-700" onClick={() => deleteArchive(archive.id)} disabled={deletingId === archive.id}>
+                      {deletingId === archive.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                      <span className="sr-only">Delete {archive.id}</span>
+                    </Button>
                   </div>
                 ))}
               </div>
-            </div>
-          )}
+            )}
+            {createdArchives.length > 0 && (
+              <p className="mt-3 text-xs text-green-700">
+                Created this session: <span className="font-mono">{createdArchives.join(', ')}</span>
+              </p>
+            )}
+          </div>
+
         </CardContent>
       </Card>
       

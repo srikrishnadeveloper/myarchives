@@ -1,26 +1,45 @@
-# myArchives
+# MyArchives sensor intake
 
-Frontend for the **Archives** system — a web app for storing, viewing, and managing timestamped numerical data. Pairs with the **[myarchivesbackend](https://github.com/srikrishnadeveloper/myarchivesbackend)** API.
+Frontend for the Archives telemetry system: validate, submit and inspect timestamped numerical measurements with device metadata. It pairs with [myarchivesbackend](https://github.com/srikrishnadeveloper/myarchivesbackend).
 
 ## Stack
 
-Built with **Lovable** — React + TypeScript + Vite, styled with Tailwind CSS and the shadcn/ui component set. The backend uses Supabase with realtime updates.
+- React 18 + TypeScript + Vite
+- Tailwind CSS + shadcn/ui
+- React Hook Form validation
+- REST API integration with a live archive feed
 
-## Getting started
+## Run locally
 
 ```bash
 npm install
-npm run dev      # dev server
-npm run build    # production build
+npm run dev
+npm run build
+npm run lint
 ```
 
-## Related
+By default the frontend targets the deployed Render backend. For a same-origin backend deployment build with:
 
-- **Backend:** [myarchivesbackend](https://github.com/srikrishnadeveloper/myarchivesbackend) — Supabase-backed service that stores and manages numerical data with timestamps.
+```bash
+VITE_API_BASE_URL=same-origin npm run build
+```
 
-## Development
+For an explicit credential-free review build use:
 
-Scaffolded with [Lovable](https://lovable.dev); can be edited in the Lovable editor or locally with Node.js + npm.
+```bash
+VITE_API_BASE_URL=same-origin VITE_ARCHIVE_DEMO=true npm run build
+```
+
+`VITE_ARCHIVE_DEMO=true` only labels the interface; it does not fabricate data in the frontend. Demo records come from the backend when the backend is started with `ARCHIVE_DEMO=true`.
+
+## Features
+
+- Required numeric measurement validation
+- Source, location, unit, device and battery metadata
+- Backend health monitoring and retry
+- Live `GET /api/archives` feed
+- Create and delete archive records through the real API
+- Responsive desktop/mobile layout
 
 ## License
 
