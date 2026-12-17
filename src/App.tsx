@@ -1,14 +1,26 @@
-import { useState, useEffect } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Separator } from '@/components/ui/separator'
 import { Toaster } from '@/components/ui/toaster'
 import { useToast } from '@/hooks/use-toast'
-import { Loader2, Send, Database, Trash2, RefreshCw, ShieldCheck } from 'lucide-react'
+import {
+  Activity,
+  BatteryMedium,
+  CheckCircle2,
+  Database,
+  FilePenLine,
+  Loader2,
+  RadioTower,
+  RefreshCw,
+  RotateCcw,
+  Send,
+  ShieldCheck,
+  Trash2,
+  X,
+} from 'lucide-react'
 import './App.css'
 
 interface ArchiveFormData {
@@ -27,6 +39,7 @@ interface ArchiveRecord {
   number: number
   timestamp: string
   created_at: string
+  updated_at?: string
   metadata?: {
     source?: string
     location?: string
@@ -44,48 +57,96 @@ const API_BASE_URL = configuredApiBaseUrl === 'same-origin'
   : (configuredApiBaseUrl ?? 'https://myarchives-backend.onrender.com').replace(/\/$/, '')
 const ARCHIVE_DEMO = import.meta.env.VITE_ARCHIVE_DEMO === 'true'
 
+const defaultFormValues: ArchiveFormData = {
+  number: 99.8,
+  source: 'temperature_sensor',
+  location: 'server_room',
+  unit: 'celsius',
+  device_id: 'temp_001',
+  battery_level: 85,
+  calibrated: true,
+  updated: true,
+}
+
+function frameChecksum(text: string) {
+  let hash = 0
+  for (let index = 0; index < text.length; index += 1) {
+    hash = (hash * 31 + text.charCodeAt(index)) >>> 0
+  }
+  return hash.toString(16).padStart(8, '0')
+}
+
+function timeAgo(value: string) {
+  const seconds = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 1000))
+  if (seconds < 60) return `${seconds}s ago`
+  const minutes = Math.floor(seconds / 60)
+  if (minutes < 60) return `${minutes}m ago`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `${hours}h ago`
+  return `${Math.floor(hours / 24)}d ago`
+}
+
 function App() {
   const [isLoading, setIsLoading] = useState(false)
   const [createdArchives, setCreatedArchives] = useState<string[]>([])
   const [archiveFeed, setArchiveFeed] = useState<ArchiveRecord[]>([])
   const [feedLoading, setFeedLoading] = useState(false)
   const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [editingArchiveId, setEditingArchiveId] = useState<string | null>(null)
   const [backendStatus, setBackendStatus] = useState<'checking' | 'online' | 'offline'>('checking')
+  const [latencyMs, setLatencyMs] = useState<number | null>(null)
+  const [lastSync, setLastSync] = useState<Date | null>(null)
   const { toast } = useToast()
-  
+
   const {
     register,
     handleSubmit,
     setValue,
     watch,
     formState: { errors },
-    reset
-  } = useForm<ArchiveFormData>({
-    defaultValues: {
-      number: 99.8,
-      source: 'temperature_sensor',
-      location: 'server_room',
-      unit: 'celsius',
-      device_id: 'temp_001',
-      battery_level: 85,
-      calibrated: true,
-      updated: true
-    }
-  })
+    reset,
+  } = useForm<ArchiveFormData>({ defaultValues: defaultFormValues })
 
   const calibratedValue = watch('calibrated')
   const updatedValue = watch('updated')
+  const watchedValues = watch()
+  const editing = Boolean(editingArchiveId)
+
+  const payload = useMemo(() => ({
+    number: Number(watchedValues.number),
+    metadata: {
+      source: watchedValues.source,
+      location: watchedValues.location,
+      unit: watchedValues.unit,
+      device_id: watchedValues.device_id,
+      ...(watchedValues.battery_level !== undefined && !Number.isNaN(watchedValues.battery_level) ? { battery_level: Number(watchedValues.battery_level) } : {}),
+      calibrated: watchedValues.calibrated,
+      updated: watchedValues.updated,
+    },
+  }), [watchedValues])
+
+  const payloadText = useMemo(() => JSON.stringify(payload, null, 2), [payload])
+  const checksum = frameChecksum(payloadText)
+  const stats = useMemo(() => {
+    const calibrated = archiveFeed.filter(archive => archive.metadata?.calibrated).length
+    const batteryValues = archiveFeed.map(archive => archive.metadata?.battery_level).filter((value): value is number => typeof value === 'number')
+    const averageBattery = batteryValues.length ? Math.round(batteryValues.reduce((sum, value) => sum + value, 0) / batteryValues.length) : null
+    return { total: archiveFeed.length, calibrated, averageBattery }
+  }, [archiveFeed])
 
   const loadArchives = async () => {
     setFeedLoading(true)
+    const started = performance.now()
     try {
       const response = await fetch(`${API_BASE_URL}/api/archives`, {
-        headers: { 'Accept': 'application/json' },
-        cache: 'no-cache'
+        headers: { Accept: 'application/json' },
+        cache: 'no-cache',
       })
       if (!response.ok) throw new Error(`Archive feed returned ${response.status}`)
       const data = await response.json()
-      setArchiveFeed(Array.isArray(data.data) ? data.data.slice(0, 6) : [])
+      setArchiveFeed(Array.isArray(data.data) ? data.data.slice(0, 8) : [])
+      setLatencyMs(Math.round(performance.now() - started))
+      setLastSync(new Date())
     } catch (error) {
       console.error('Failed to load archive feed:', error)
     } finally {
@@ -93,11 +154,47 @@ function App() {
     }
   }
 
+  const checkBackendHealth = async () => {
+    const started = performance.now()
+    try {
+      const response = await fetch(`${API_BASE_URL}/health`, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        mode: 'cors',
+        cache: 'no-cache',
+      })
+      setLatencyMs(Math.round(performance.now() - started))
+      if (response.ok) {
+        setBackendStatus('online')
+        void loadArchives()
+      } else {
+        setBackendStatus('offline')
+      }
+    } catch (error) {
+      console.error('Backend health check failed:', error)
+      setBackendStatus('offline')
+    }
+  }
+
+  useEffect(() => {
+    void checkBackendHealth()
+    const healthCheckInterval = setInterval(() => void checkBackendHealth(), 30000)
+    return () => clearInterval(healthCheckInterval)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   const deleteArchive = async (id: string) => {
     setDeletingId(id)
     try {
       const response = await fetch(`${API_BASE_URL}/api/archives/${id}`, { method: 'DELETE' })
       if (!response.ok) throw new Error(`Delete returned ${response.status}`)
+      if (editingArchiveId === id) {
+        setEditingArchiveId(null)
+        reset(defaultFormValues)
+      }
       toast({ title: 'Archive deleted', description: id, duration: 3500 })
       await loadArchives()
     } catch (error) {
@@ -107,452 +204,321 @@ function App() {
     }
   }
 
-  // Check backend health on component mount
-  useEffect(() => {
-    const checkBackendHealth = async () => {
-      try {
-        console.log('Checking backend health at:', `${API_BASE_URL}/health`)
-        
-        const response = await fetch(`${API_BASE_URL}/health`, {
-          method: 'GET',
-          headers: { 
-            'Content-Type': 'application/json',
-            'Accept': 'application/json'
-          },
-          mode: 'cors', // Explicitly set CORS mode
-          cache: 'no-cache'
-        })
-        
-        console.log('Health check response status:', response.status)
-        
-        if (response.ok) {
-          setBackendStatus('online')
-          console.log('Backend is online!')
-          void loadArchives()
-        } else {
-          console.log('Backend responded with error status:', response.status)
-          setBackendStatus('offline')
-        }
-      } catch (error) {
-        console.error('Backend health check failed:', error)
-        console.error('Error details:', {
-          name: error.name,
-          message: error.message,
-          stack: error.stack
-        })
-        setBackendStatus('offline')
-      }
-    }
+  const startEdit = (archive: ArchiveRecord) => {
+    setEditingArchiveId(archive.id)
+    reset({
+      number: archive.number,
+      source: archive.metadata?.source ?? '',
+      location: archive.metadata?.location ?? '',
+      unit: archive.metadata?.unit ?? '',
+      device_id: archive.metadata?.device_id ?? '',
+      battery_level: archive.metadata?.battery_level,
+      calibrated: archive.metadata?.calibrated ?? false,
+      updated: archive.metadata?.updated ?? true,
+    })
+  }
 
-    checkBackendHealth()
-    
-    // Also check every 30 seconds to keep status updated
-    const healthCheckInterval = setInterval(checkBackendHealth, 30000)
-    
-    return () => clearInterval(healthCheckInterval)
-  }, [])
+  const cancelEdit = () => {
+    setEditingArchiveId(null)
+    reset(defaultFormValues)
+  }
 
   const submitArchiveData = async (data: ArchiveFormData) => {
     setIsLoading(true)
-    
     try {
-      const payload = {
-        number: Number(data.number),
-        metadata: {
-          source: data.source,
-          location: data.location,
-          unit: data.unit,
-          device_id: data.device_id,
-          ...(data.battery_level !== undefined && !Number.isNaN(data.battery_level) ? { battery_level: Number(data.battery_level) } : {}),
-          calibrated: data.calibrated,
-          updated: data.updated
-        }
-      }
-
-      console.log('Sending payload:', payload)
-      console.log('Submitting to URL:', `${API_BASE_URL}/api/archives`)
-
-      const response = await fetch(`${API_BASE_URL}/api/archives`, {
-        method: 'POST',
+      const isEditing = Boolean(editingArchiveId)
+      const response = await fetch(`${API_BASE_URL}/api/archives${isEditing ? `/${editingArchiveId}` : ''}`, {
+        method: isEditing ? 'PUT' : 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Accept': 'application/json'
+          Accept: 'application/json',
         },
-        mode: 'cors', // Explicitly set CORS mode
+        mode: 'cors',
         body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(30000), // 30 second timeout
+        signal: AbortSignal.timeout(30000),
       })
-
       const responseData = await response.json()
 
       if (!response.ok) {
-        // Handle different error types
-        let errorMessage = 'Failed to submit data'
-        
+        let errorMessage = isEditing ? 'Failed to update archive entry' : 'Failed to submit data'
         if (response.status === 400) {
           errorMessage = `Validation Error: ${responseData.error || responseData.message || 'Invalid data provided'}`
-          if (responseData.errors) {
-            errorMessage += `\nDetails: ${JSON.stringify(responseData.errors, null, 2)}`
-          }
         } else if (response.status === 404) {
-          errorMessage = `Endpoint not found: Please check if the server is running on ${API_BASE_URL}`
-        } else if (response.status === 500) {
-          errorMessage = `Server Error: ${responseData.error || responseData.message || 'Internal server error'}`
+          errorMessage = `Archive entry not found on ${API_BASE_URL || window.location.origin}`
         } else if (response.status >= 400) {
           errorMessage = `HTTP ${response.status}: ${responseData.error || responseData.message || response.statusText}`
         }
-
         throw new Error(errorMessage)
       }
 
-      // Success notification - expecting 201 status code for created archives
-      const archiveId = responseData.data?.id || 'Unknown ID'
-      
-      // Add to created archives list
-      setCreatedArchives(prev => [archiveId, ...prev.slice(0, 4)]) // Keep last 5
-      
-      toast({
-        title: "✅ Archive Created Successfully!",
-        description: `New archive created with ID: ${archiveId}`,
-        duration: 7000,
-      })
-
-      console.log('Success response:', responseData)
+      const archiveId = responseData.data?.id || editingArchiveId || 'unknown-id'
+      if (isEditing) {
+        toast({ title: 'Archive updated', description: archiveId, duration: 5000 })
+        setEditingArchiveId(null)
+        reset(defaultFormValues)
+      } else {
+        setCreatedArchives(previous => [archiveId, ...previous.slice(0, 4)])
+        toast({ title: 'Archive created', description: archiveId, duration: 5000 })
+      }
       await loadArchives()
-
     } catch (error) {
       console.error('Error submitting archive data:', error)
-      
       let errorMessage = 'Unknown error occurred'
-      
       if (error instanceof TypeError && error.message.includes('fetch')) {
-        errorMessage = `Network Error: Cannot connect to ${API_BASE_URL}. Please ensure the backend server is running.`
+        errorMessage = `Network Error: Cannot connect to ${API_BASE_URL || window.location.origin}.`
       } else if (error instanceof Error) {
-        if (error.name === 'AbortError') {
-          errorMessage = 'Request timeout: The server took too long to respond. Please try again.'
-        } else if (error.message.includes('CORS')) {
-          errorMessage = 'CORS Error: Backend server needs to allow requests from this origin.'
-        } else {
-          errorMessage = error.message
-        }
+        errorMessage = error.name === 'AbortError' ? 'Request timeout: The server took too long to respond.' : error.message
       }
-
-      toast({
-        title: "❌ Error",
-        description: errorMessage,
-        variant: "destructive",
-        duration: 10000,
-      })
+      toast({ title: 'Archive request failed', description: errorMessage, variant: 'destructive', duration: 9000 })
     } finally {
       setIsLoading(false)
     }
   }
 
-  const testConnection = async () => {
-    try {
-      console.log('Testing connection to:', `${API_BASE_URL}/health`)
-      const response = await fetch(`${API_BASE_URL}/health`, {
-        method: 'GET',
-        headers: { 
-          'Content-Type': 'application/json',
-          'Accept': 'application/json'
-        },
-        mode: 'cors',
-        cache: 'no-cache'
-      })
-      
-      const data = await response.text()
-      console.log('Test response:', response.status, data)
-      
-      toast({
-        title: response.ok ? "✅ Connection Test Successful!" : "❌ Connection Test Failed",
-        description: `Status: ${response.status} - ${response.statusText}`,
-        variant: response.ok ? "default" : "destructive",
-        duration: 5000,
-      })
-    } catch (error) {
-      console.error('Connection test failed:', error)
-      toast({
-        title: "❌ Connection Test Failed",
-        description: `Error: ${error.message}`,
-        variant: "destructive",
-        duration: 5000,
-      })
-    }
-  }
+  const inputClass = 'h-11 border-white/10 bg-white/[0.055] font-mono text-sm text-[#e9f4ef] placeholder:text-[#57716c] focus-visible:ring-[#79f2c0]/50 focus-visible:ring-offset-0'
+  const labelClass = 'font-mono text-[11px] uppercase tracking-[0.18em] text-[#8aa9a2]'
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">
-      <Card className="w-full max-w-2xl">
-        <CardHeader className="text-center">
-          <CardTitle className="text-3xl font-bold text-gray-800 flex items-center justify-center gap-2">
-            <Database className="h-8 w-8 text-indigo-600" />
-            MyArchives sensor intake
-          </CardTitle>
-          <CardDescription className="text-lg">
-            Validate, submit and inspect telemetry archive entries through a real API workflow
-          </CardDescription>
-          
-          {/* Backend Status Indicator */}
-          <div className="flex items-center justify-center gap-2 mt-2">
-            <div className={`w-2 h-2 rounded-full ${
-              backendStatus === 'online' ? 'bg-green-500' : 
-              backendStatus === 'offline' ? 'bg-red-500' : 
-              'bg-yellow-500'
-            }`}></div>
-            <span className={`text-sm font-medium ${
-              backendStatus === 'online' ? 'text-green-600' : 
-              backendStatus === 'offline' ? 'text-red-600' : 
-              'text-yellow-600'
-            }`}>
-              {ARCHIVE_DEMO ? 'Demo API' : 'Backend'} {backendStatus === 'checking' ? 'Checking...' : backendStatus === 'online' ? 'Online' : 'Offline'}
-            </span>
-            {backendStatus === 'offline' && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={testConnection}
-                className="ml-2 text-xs"
-              >
-                Test Connection
-              </Button>
-            )}
-          </div>
-        </CardHeader>
-        
-        <CardContent>
-          <form onSubmit={handleSubmit(submitArchiveData)} className="space-y-6">
-            {/* Number Input */}
-            <div className="space-y-2">
-              <Label htmlFor="number" className="text-base font-semibold">
-                Number Value *
-              </Label>
-              <Input
-                id="number"
-                type="number"
-                step="0.1"
-                placeholder="99.8"
-                {...register('number', {
-                  required: 'Number is required',
-                  min: { value: 0, message: 'Number must be positive' },
-                  valueAsNumber: true
-                })}
-                className={errors.number ? 'border-red-500' : ''}
-              />
-              {errors.number && (
-                <p className="text-sm text-red-600">{errors.number.message}</p>
-              )}
+    <div className="min-h-screen overflow-x-hidden bg-[#0c1519] text-[#e9f4ef]">
+      <div className="pointer-events-none fixed inset-0 opacity-[0.16]" style={{ backgroundImage: 'linear-gradient(rgba(121,242,192,0.12) 1px, transparent 1px), linear-gradient(90deg, rgba(121,242,192,0.12) 1px, transparent 1px)', backgroundSize: '44px 44px' }} />
+      <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_15%_0%,rgba(121,242,192,0.13),transparent_30%),radial-gradient(circle_at_90%_12%,rgba(244,185,95,0.10),transparent_28%),linear-gradient(180deg,rgba(12,21,25,0),#0c1519_82%)]" />
+
+      <main className="relative mx-auto flex min-h-screen w-full max-w-[1480px] flex-col px-4 py-5 sm:px-6 lg:px-8">
+        <header className="flex flex-col gap-4 border-b border-white/10 pb-5 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <div className="mb-3 flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-[0.22em] text-[#8aa9a2]">
+              <span className="rounded-full border border-[#79f2c0]/30 bg-[#79f2c0]/10 px-3 py-1 text-[#9ff5cf]">telemetry intake console</span>
+              <span className="rounded-full border border-white/10 px-3 py-1">full CRUD · real API</span>
             </div>
-
-            <Separator />
-
-            {/* Metadata Section */}
-            <div className="space-y-4">
-              <h3 className="text-lg font-semibold text-gray-700 mb-4">Metadata</h3>
-              
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="source" className="text-sm font-medium">
-                    Source *
-                  </Label>
-                  <Input
-                    id="source"
-                    placeholder="temperature_sensor"
-                    {...register('source', { required: 'Source is required' })}
-                    className={errors.source ? 'border-red-500' : ''}
-                  />
-                  {errors.source && (
-                    <p className="text-sm text-red-600">{errors.source.message}</p>
-                  )}
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="location" className="text-sm font-medium">
-                    Location *
-                  </Label>
-                  <Input
-                    id="location"
-                    placeholder="server_room"
-                    {...register('location', { required: 'Location is required' })}
-                    className={errors.location ? 'border-red-500' : ''}
-                  />
-                  {errors.location && (
-                    <p className="text-sm text-red-600">{errors.location.message}</p>
-                  )}
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="unit" className="text-sm font-medium">
-                    Unit *
-                  </Label>
-                  <Input
-                    id="unit"
-                    placeholder="celsius"
-                    {...register('unit', { required: 'Unit is required' })}
-                    className={errors.unit ? 'border-red-500' : ''}
-                  />
-                  {errors.unit && (
-                    <p className="text-sm text-red-600">{errors.unit.message}</p>
-                  )}
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="device_id" className="text-sm font-medium">
-                    Device ID *
-                  </Label>
-                  <Input
-                    id="device_id"
-                    placeholder="temp_001"
-                    {...register('device_id', { required: 'Device ID is required' })}
-                    className={errors.device_id ? 'border-red-500' : ''}
-                  />
-                  {errors.device_id && (
-                    <p className="text-sm text-red-600">{errors.device_id.message}</p>
-                  )}
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="battery_level" className="text-sm font-medium">
-                    Battery Level (%)
-                  </Label>
-                  <Input
-                    id="battery_level"
-                    type="number"
-                    min="0"
-                    max="100"
-                    placeholder="85"
-                    {...register('battery_level', {
-                      min: { value: 0, message: 'Battery level must be 0 or higher' },
-                      max: { value: 100, message: 'Battery level must be 100 or lower' },
-                      valueAsNumber: true
-                    })}
-                    className={errors.battery_level ? 'border-red-500' : ''}
-                  />
-                  {errors.battery_level && (
-                    <p className="text-sm text-red-600">{errors.battery_level.message}</p>
-                  )}
-                </div>
-              </div>
-
-              {/* Checkboxes */}
-              <div className="flex flex-col sm:flex-row gap-6 pt-4">
-                <div className="flex items-center space-x-2">
-                  <Checkbox
-                    id="calibrated"
-                    checked={calibratedValue}
-                    onCheckedChange={(checked) => setValue('calibrated', !!checked)}
-                  />
-                  <Label htmlFor="calibrated" className="text-sm font-medium cursor-pointer">
-                    Calibrated
-                  </Label>
-                </div>
-
-                <div className="flex items-center space-x-2">
-                  <Checkbox
-                    id="updated"
-                    checked={updatedValue}
-                    onCheckedChange={(checked) => setValue('updated', !!checked)}
-                  />
-                  <Label htmlFor="updated" className="text-sm font-medium cursor-pointer">
-                    Updated
-                  </Label>
-                </div>
-              </div>
-            </div>
-
-            <Separator />
-
-            {/* Submit Button */}
-            <div className="flex flex-col sm:flex-row gap-3">
-              <Button
-                type="submit"
-                disabled={isLoading || backendStatus === 'offline'}
-                className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3 px-6 rounded-lg transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
-                size="lg"
-              >
-                {isLoading ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Submitting...
-                  </>
-                ) : backendStatus === 'offline' ? (
-                  'Backend Offline'
-                ) : (
-                  <>
-                    <Send className="mr-2 h-4 w-4" />
-                    Submit to Archive
-                  </>
-                )}
-              </Button>
-              
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => reset()}
-                disabled={isLoading}
-                className="sm:w-auto"
-                size="lg"
-              >
-                Reset Form
-              </Button>
-            </div>
-          </form>
-
-          <div className="mt-6 p-4 bg-gray-50 rounded-lg">
-            <p className="text-sm text-gray-600 text-center">
-              <strong>Endpoint:</strong> <code>POST {API_BASE_URL || window.location.origin}/api/archives</code>
+            <h1 className="max-w-3xl text-4xl font-semibold tracking-[-0.045em] text-[#f4fbf7] sm:text-5xl lg:text-6xl">
+              MyArchives sensor intake
+            </h1>
+            <p className="mt-3 max-w-2xl text-sm leading-6 text-[#9bb5ae] sm:text-base">
+              Validate, transmit, edit and delete telemetry archive entries against a live Express API — the interface exposes the request instead of hiding it.
             </p>
           </div>
 
-          {/* Live archive feed */}
-          <div className="mt-6 rounded-lg border bg-white/70 p-4 shadow-sm">
-            <div className="mb-3 flex items-center justify-between gap-3">
-              <div>
-                <h4 className="text-sm font-semibold text-gray-800">Live archive feed</h4>
-                <p className="text-xs text-gray-500">Newest records returned by GET /api/archives</p>
+          <div className="grid grid-cols-3 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.045] font-mono text-center backdrop-blur">
+            <div className="border-r border-white/10 px-4 py-3">
+              <div className="text-[10px] uppercase tracking-[0.18em] text-[#78958e]">api</div>
+              <div className={`mt-1 flex items-center justify-center gap-1.5 text-sm ${backendStatus === 'online' ? 'text-[#79f2c0]' : backendStatus === 'offline' ? 'text-[#ff8b7a]' : 'text-[#f4b95f]'}`}>
+                <span className={`h-2 w-2 rounded-full ${backendStatus === 'online' ? 'bg-[#79f2c0] shadow-[0_0_14px_#79f2c0]' : backendStatus === 'offline' ? 'bg-[#ff8b7a]' : 'bg-[#f4b95f]'}`} />
+                {backendStatus}
               </div>
-              <Button type="button" variant="outline" size="sm" onClick={loadArchives} disabled={feedLoading}>
-                <RefreshCw className={`mr-2 h-3.5 w-3.5 ${feedLoading ? 'animate-spin' : ''}`} />
-                Refresh
-              </Button>
             </div>
-            {archiveFeed.length === 0 ? (
-              <p className="rounded bg-gray-50 p-3 text-center text-xs text-gray-500">{feedLoading ? 'Loading archive records…' : 'No archive records loaded yet'}</p>
-            ) : (
-              <div className="space-y-2">
-                {archiveFeed.map((archive) => (
-                  <div key={archive.id} className="grid grid-cols-[1fr_auto] items-center gap-3 rounded-lg border bg-gray-50 px-3 py-2">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        <span className="font-mono text-sm font-semibold text-indigo-700">{archive.number}{archive.metadata?.unit ? ` ${archive.metadata.unit}` : ''}</span>
-                        <span className="truncate text-xs font-medium text-gray-700">{archive.metadata?.device_id ?? 'unknown-device'}</span>
-                        <span className="text-xs text-gray-500">{archive.metadata?.location ?? 'unknown-location'}</span>
-                      </div>
-                      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-gray-500">
-                        <span className="font-mono">{archive.id}</span>
-                        <span>{new Date(archive.created_at).toLocaleTimeString()}</span>
-                        {archive.metadata?.battery_level !== undefined && <span>{archive.metadata.battery_level}% battery</span>}
-                        {archive.metadata?.calibrated && <span>calibrated</span>}
-                      </div>
-                    </div>
-                    <Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-red-600 hover:bg-red-50 hover:text-red-700" onClick={() => deleteArchive(archive.id)} disabled={deletingId === archive.id}>
-                      {deletingId === archive.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
-                      <span className="sr-only">Delete {archive.id}</span>
-                    </Button>
-                  </div>
-                ))}
+            <div className="border-r border-white/10 px-4 py-3">
+              <div className="text-[10px] uppercase tracking-[0.18em] text-[#78958e]">latency</div>
+              <div className="mt-1 text-sm text-[#e9f4ef]">{latencyMs === null ? '—' : `${latencyMs}ms`}</div>
+            </div>
+            <div className="px-4 py-3">
+              <div className="text-[10px] uppercase tracking-[0.18em] text-[#78958e]">records</div>
+              <div className="mt-1 text-sm text-[#e9f4ef]">{stats.total}</div>
+            </div>
+          </div>
+        </header>
+
+        <section className="mt-5 grid flex-1 gap-5 lg:grid-cols-[440px_minmax(0,1fr)]">
+          <div className="flex flex-col gap-5">
+            <section className="rounded-3xl border border-white/10 bg-[#111f24]/92 shadow-[0_24px_80px_rgba(0,0,0,0.28)] backdrop-blur">
+              <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
+                <div>
+                  <div className="font-mono text-[11px] uppercase tracking-[0.22em] text-[#8aa9a2]">intake composer</div>
+                  <h2 className="mt-1 text-xl font-semibold tracking-[-0.02em]">{editing ? 'Edit archive frame' : 'New archive frame'}</h2>
+                </div>
+                <span className={`rounded-full border px-3 py-1 font-mono text-xs ${editing ? 'border-[#f4b95f]/40 bg-[#f4b95f]/10 text-[#f4b95f]' : 'border-[#79f2c0]/35 bg-[#79f2c0]/10 text-[#79f2c0]'}`}>
+                  {editing ? 'PUT' : 'POST'}
+                </span>
               </div>
-            )}
-            {createdArchives.length > 0 && (
-              <p className="mt-3 text-xs text-green-700">
-                Created this session: <span className="font-mono">{createdArchives.join(', ')}</span>
-              </p>
-            )}
+
+              <form onSubmit={handleSubmit(submitArchiveData)} className="space-y-5 px-5 py-5">
+                <div className="grid grid-cols-[1fr_118px] gap-3">
+                  <div className="space-y-2">
+                    <Label htmlFor="number" className={labelClass}>reading</Label>
+                    <Input
+                      id="number"
+                      type="number"
+                      step="0.1"
+                      placeholder="99.8"
+                      {...register('number', {
+                        required: 'Number is required',
+                        min: { value: 0, message: 'Number must be positive' },
+                        valueAsNumber: true,
+                      })}
+                      className={`${inputClass} text-xl font-semibold text-[#9ff5cf] ${errors.number ? 'border-[#ff8b7a]' : ''}`}
+                    />
+                    {errors.number && <p className="text-xs text-[#ff9c8e]">{errors.number.message}</p>}
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="unit" className={labelClass}>unit</Label>
+                    <Input id="unit" placeholder="celsius" {...register('unit', { required: 'Unit is required' })} className={`${inputClass} ${errors.unit ? 'border-[#ff8b7a]' : ''}`} />
+                    {errors.unit && <p className="text-xs text-[#ff9c8e]">{errors.unit.message}</p>}
+                  </div>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="source" className={labelClass}>source</Label>
+                    <Input id="source" placeholder="temperature_sensor" {...register('source', { required: 'Source is required' })} className={`${inputClass} ${errors.source ? 'border-[#ff8b7a]' : ''}`} />
+                    {errors.source && <p className="text-xs text-[#ff9c8e]">{errors.source.message}</p>}
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="location" className={labelClass}>location</Label>
+                    <Input id="location" placeholder="server_room" {...register('location', { required: 'Location is required' })} className={`${inputClass} ${errors.location ? 'border-[#ff8b7a]' : ''}`} />
+                    {errors.location && <p className="text-xs text-[#ff9c8e]">{errors.location.message}</p>}
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="device_id" className={labelClass}>device id</Label>
+                    <Input id="device_id" placeholder="temp_001" {...register('device_id', { required: 'Device ID is required' })} className={`${inputClass} ${errors.device_id ? 'border-[#ff8b7a]' : ''}`} />
+                    {errors.device_id && <p className="text-xs text-[#ff9c8e]">{errors.device_id.message}</p>}
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="battery_level" className={labelClass}>battery</Label>
+                    <Input
+                      id="battery_level"
+                      type="number"
+                      min="0"
+                      max="100"
+                      placeholder="85"
+                      {...register('battery_level', {
+                        min: { value: 0, message: 'Battery must be 0 or higher' },
+                        max: { value: 100, message: 'Battery must be 100 or lower' },
+                        valueAsNumber: true,
+                      })}
+                      className={`${inputClass} ${errors.battery_level ? 'border-[#ff8b7a]' : ''}`}
+                    />
+                    {errors.battery_level && <p className="text-xs text-[#ff9c8e]">{errors.battery_level.message}</p>}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <label htmlFor="calibrated" className="flex cursor-pointer items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.045] px-3 py-3">
+                    <Checkbox id="calibrated" checked={calibratedValue} onCheckedChange={checked => setValue('calibrated', !!checked)} className="border-[#79f2c0]/50 data-[state=checked]:border-[#79f2c0] data-[state=checked]:bg-[#79f2c0] data-[state=checked]:text-[#0c1519]" />
+                    <span className="font-mono text-xs uppercase tracking-[0.16em] text-[#b9cdc7]">calibrated</span>
+                  </label>
+                  <label htmlFor="updated" className="flex cursor-pointer items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.045] px-3 py-3">
+                    <Checkbox id="updated" checked={updatedValue} onCheckedChange={checked => setValue('updated', !!checked)} className="border-[#f4b95f]/50 data-[state=checked]:border-[#f4b95f] data-[state=checked]:bg-[#f4b95f] data-[state=checked]:text-[#0c1519]" />
+                    <span className="font-mono text-xs uppercase tracking-[0.16em] text-[#b9cdc7]">updated</span>
+                  </label>
+                </div>
+
+                <div className="flex flex-col gap-3 sm:flex-row">
+                  <Button
+                    type="submit"
+                    disabled={isLoading || backendStatus === 'offline'}
+                    className="h-12 flex-1 rounded-2xl bg-[#79f2c0] font-mono text-sm font-bold uppercase tracking-[0.14em] text-[#07120e] shadow-[0_0_28px_rgba(121,242,192,0.18)] hover:bg-[#9ff5cf]"
+                  >
+                    {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : editing ? <FilePenLine className="h-4 w-4" /> : <Send className="h-4 w-4" />}
+                    {isLoading ? 'transmitting' : editing ? 'commit update' : 'transmit frame'}
+                  </Button>
+                  {editing ? (
+                    <Button type="button" variant="outline" onClick={cancelEdit} disabled={isLoading} className="h-12 rounded-2xl border-white/15 bg-transparent text-[#e9f4ef] hover:bg-white/10 hover:text-white">
+                      <X className="h-4 w-4" /> cancel
+                    </Button>
+                  ) : (
+                    <Button type="button" variant="outline" onClick={() => reset(defaultFormValues)} disabled={isLoading} className="h-12 rounded-2xl border-white/15 bg-transparent text-[#e9f4ef] hover:bg-white/10 hover:text-white">
+                      <RotateCcw className="h-4 w-4" /> reset
+                    </Button>
+                  )}
+                </div>
+              </form>
+            </section>
+
+            <section className="relative overflow-hidden rounded-3xl border border-[#79f2c0]/20 bg-[#07110f]/95 shadow-[0_24px_80px_rgba(0,0,0,0.30)]">
+              <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#79f2c0] to-transparent opacity-70" />
+              <div className="flex items-center justify-between border-b border-white/10 px-5 py-4 font-mono text-[11px] uppercase tracking-[0.18em] text-[#8aa9a2]">
+                <span>outgoing frame</span>
+                <span className="text-[#79f2c0]">crc {checksum}</span>
+              </div>
+              <pre className="max-h-[330px] overflow-auto whitespace-pre-wrap px-5 py-4 font-mono text-[12px] leading-6 text-[#a6e8ca]">{payloadText}</pre>
+              <div className="border-t border-white/10 px-5 py-3 font-mono text-[11px] text-[#78958e]">
+                {editing ? 'PUT' : 'POST'} {(API_BASE_URL || window.location.origin)}/api/archives{editing ? `/${editingArchiveId}` : ''}
+              </div>
+            </section>
           </div>
 
-        </CardContent>
-      </Card>
-      
+          <section className="flex min-h-[620px] flex-col rounded-3xl border border-white/10 bg-[#101b20]/92 shadow-[0_24px_80px_rgba(0,0,0,0.28)] backdrop-blur">
+            <div className="flex flex-col gap-4 border-b border-white/10 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <div className="font-mono text-[11px] uppercase tracking-[0.22em] text-[#8aa9a2]">live archive ledger</div>
+                <h2 className="mt-1 text-2xl font-semibold tracking-[-0.025em]">Newest telemetry records</h2>
+                <p className="mt-1 text-sm text-[#8fa9a2]">GET /api/archives · {lastSync ? `synced ${lastSync.toLocaleTimeString()}` : 'waiting for first sync'}</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="hidden rounded-full border border-white/10 px-3 py-1.5 font-mono text-xs text-[#9bb5ae] sm:block">
+                  {stats.calibrated}/{stats.total} calibrated · {stats.averageBattery === null ? '—' : `${stats.averageBattery}% avg battery`}
+                </div>
+                <Button type="button" variant="outline" onClick={loadArchives} disabled={feedLoading} className="rounded-full border-white/15 bg-transparent text-[#e9f4ef] hover:bg-white/10 hover:text-white">
+                  <RefreshCw className={`h-4 w-4 ${feedLoading ? 'animate-spin' : ''}`} /> refresh
+                </Button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 border-b border-white/10 font-mono text-center text-[11px] uppercase tracking-[0.18em] text-[#78958e]">
+              <div className="border-r border-white/10 px-3 py-3"><span className="block text-lg normal-case tracking-normal text-[#e9f4ef]">{stats.total}</span>records</div>
+              <div className="border-r border-white/10 px-3 py-3"><span className="block text-lg normal-case tracking-normal text-[#79f2c0]">{stats.calibrated}</span>calibrated</div>
+              <div className="px-3 py-3"><span className="block text-lg normal-case tracking-normal text-[#f4b95f]">{stats.averageBattery ?? '—'}</span>avg battery</div>
+            </div>
+
+            <div className="flex-1 space-y-3 overflow-y-auto p-4 sm:p-5">
+              {archiveFeed.length === 0 ? (
+                <div className="grid h-full min-h-[280px] place-items-center rounded-2xl border border-dashed border-white/12 bg-white/[0.025] text-center">
+                  <div>
+                    <Database className="mx-auto mb-3 h-8 w-8 text-[#57716c]" />
+                    <p className="font-mono text-sm text-[#8aa9a2]">{feedLoading ? 'Loading archive records…' : backendStatus === 'offline' ? 'Archive API is offline' : 'No archive records loaded yet'}</p>
+                  </div>
+                </div>
+              ) : archiveFeed.map((archive, index) => {
+                const battery = archive.metadata?.battery_level
+                const lowBattery = typeof battery === 'number' && battery < 35
+                return (
+                  <article key={archive.id} className={`group relative overflow-hidden rounded-2xl border bg-white/[0.035] transition hover:bg-white/[0.055] ${editingArchiveId === archive.id ? 'border-[#f4b95f]/55 shadow-[0_0_0_1px_rgba(244,185,95,0.18)]' : 'border-white/10'}`}>
+                    <div className={`absolute inset-y-0 left-0 w-1 ${index === 0 ? 'bg-[#79f2c0]' : 'bg-white/10'}`} />
+                    <div className="grid gap-4 p-4 pl-5 xl:grid-cols-[150px_minmax(0,1fr)_auto] xl:items-center">
+                      <div>
+                        <div className="font-mono text-3xl font-semibold tracking-[-0.04em] text-[#9ff5cf]">
+                          {archive.number}<span className="ml-1 text-sm font-normal text-[#8aa9a2]">{archive.metadata?.unit ?? ''}</span>
+                        </div>
+                        <div className="mt-1 font-mono text-[11px] uppercase tracking-[0.16em] text-[#78958e]">{timeAgo(archive.created_at)}</div>
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="rounded-full border border-white/10 bg-white/[0.05] px-2.5 py-1 font-mono text-xs text-[#dcebe5]">{archive.metadata?.device_id ?? 'unknown-device'}</span>
+                          <span className="rounded-full border border-white/10 px-2.5 py-1 font-mono text-xs text-[#9bb5ae]">{archive.metadata?.location ?? 'unknown-location'}</span>
+                          <span className="rounded-full border border-white/10 px-2.5 py-1 font-mono text-xs text-[#9bb5ae]">{archive.metadata?.source ?? 'unknown-source'}</span>
+                        </div>
+                        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-[11px] text-[#78958e]">
+                          <span>{archive.id}</span>
+                          <span className="flex items-center gap-1.5"><BatteryMedium className={`h-3.5 w-3.5 ${lowBattery ? 'text-[#ff9c8e]' : 'text-[#f4b95f]'}`} />{battery ?? '—'}%</span>
+                          {archive.metadata?.calibrated && <span className="flex items-center gap-1.5 text-[#79f2c0]"><CheckCircle2 className="h-3.5 w-3.5" />calibrated</span>}
+                          {archive.updated_at && <span className="text-[#f4b95f]">updated</span>}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 xl:flex-col xl:items-end">
+                        <Button type="button" variant="outline" size="sm" onClick={() => startEdit(archive)} className="rounded-full border-white/15 bg-transparent font-mono text-xs text-[#e9f4ef] hover:bg-white/10 hover:text-white">
+                          <FilePenLine className="h-3.5 w-3.5" /> edit
+                        </Button>
+                        <Button type="button" variant="ghost" size="sm" onClick={() => deleteArchive(archive.id)} disabled={deletingId === archive.id} className="rounded-full font-mono text-xs text-[#ff9c8e] hover:bg-[#ff8b7a]/10 hover:text-[#ffb0a6]">
+                          {deletingId === archive.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />} delete
+                        </Button>
+                      </div>
+                    </div>
+                  </article>
+                )
+              })}
+            </div>
+
+            <div className="flex flex-col gap-2 border-t border-white/10 px-5 py-4 font-mono text-[11px] text-[#78958e] sm:flex-row sm:items-center sm:justify-between">
+              <span className="flex items-center gap-2"><RadioTower className="h-3.5 w-3.5 text-[#79f2c0]" />{ARCHIVE_DEMO ? 'explicit demo archive API' : 'archive API'} · full CRUD visible in the interface</span>
+              <span className="flex items-center gap-2"><ShieldCheck className="h-3.5 w-3.5 text-[#f4b95f]" />validated numeric payload · battery constrained 0-100</span>
+            </div>
+            {createdArchives.length > 0 && (
+              <div className="border-t border-white/10 px-5 py-3 font-mono text-[11px] text-[#79f2c0]">
+                created this session: {createdArchives.join(' · ')}
+              </div>
+            )}
+          </section>
+        </section>
+      </main>
       <Toaster />
     </div>
   )
