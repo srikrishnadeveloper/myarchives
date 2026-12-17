@@ -487,7 +487,7 @@ function App() {
                   <h2 className="mt-1 text-xl font-semibold tracking-[-0.02em]">{editing ? 'Edit archive frame' : 'New archive frame'}</h2>
                 </div>
                 <span className={`rounded-full border px-3 py-1 font-mono text-xs ${editing ? 'border-[#f4b95f]/40 bg-[#f4b95f]/10 text-[#f4b95f]' : 'border-[#79f2c0]/35 bg-[#79f2c0]/10 text-[#79f2c0]'}`}>
-                  {editing ? 'PUT' : 'POST'}
+                  {backendStatus === 'local' ? (editing ? 'LOCAL UPDATE' : 'LOCAL WRITE') : editing ? 'PUT' : 'POST'}
                 </span>
               </div>
 
@@ -590,7 +590,7 @@ function App() {
               </div>
               <pre className="max-h-[330px] overflow-auto whitespace-pre-wrap px-5 py-4 font-mono text-[12px] leading-6 text-[#a6e8ca]">{payloadText}</pre>
               <div className="border-t border-white/10 px-5 py-3 font-mono text-[11px] text-[#78958e]">
-                {backendStatus === 'local' ? `${editing ? 'UPDATE' : 'STORE'} localStorage://${LOCAL_ARCHIVES_KEY}${editing ? `/${editingArchiveId}` : ''}` : `${editing ? 'PUT' : 'POST'} ${(API_BASE_URL || window.location.origin)}/api/archives${editing ? `/${editingArchiveId}` : ''}`}
+                {backendStatus === 'local' ? `${editing ? 'UPDATE' : 'STORE'} localStorage://${LOCAL_ARCHIVES_KEY}${editing ? `/${editingArchiveId}` : ''}` : `${backendStatus === 'local' ? (editing ? 'LOCAL UPDATE' : 'LOCAL WRITE') : editing ? 'PUT' : 'POST'} ${(API_BASE_URL || window.location.origin)}/api/archives${editing ? `/${editingArchiveId}` : ''}`}
               </div>
             </section>
           </div>
@@ -679,7 +679,7 @@ function App() {
             </div>
 
             <div className="border-t border-white/10 px-5 py-3 font-mono text-[11px] leading-5 text-[#78958e]">
-              <span className="text-[#8aa9a2]">GET /health → </span>
+              <span className="text-[#8aa9a2]">{backendStatus === 'local' ? 'local storage contract → ' : 'GET /health → '}</span>
               <span className="text-[#a6e8ca]">{healthInfo ? JSON.stringify({ status: healthInfo.status, service: healthInfo.service, demo: healthInfo.demo }) : '{"status":"checking"}'}</span>
             </div>
             <div className="flex flex-col gap-2 border-t border-white/10 px-5 py-4 font-mono text-[11px] text-[#78958e] sm:flex-row sm:items-center sm:justify-between">
