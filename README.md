@@ -32,11 +32,14 @@ VITE_API_BASE_URL=same-origin VITE_ARCHIVE_DEMO=true npm run build
 
 `VITE_ARCHIVE_DEMO=true` only labels the interface; it does not fabricate data in the frontend. Demo records come from the backend when the backend is started with `ARCHIVE_DEMO=true`.
 
+Static hosting fallback: when the API cannot be reached — or the build is made with `VITE_API_BASE_URL=local-only` — the interface explicitly switches into a browser-local telemetry store. The fallback keeps create, inspect, edit and delete usable for review while labeling the storage boundary as localStorage rather than pretending the Express API is online. Builds served on `.vercel.app` use this static browser-local mode automatically.
+
 ## Features
 
 - Required numeric measurement validation
 - Source, location, unit, device and battery metadata
-- Backend health monitoring with latency and explicit demo-boundary visibility
+- Backend health monitoring with latency and explicit demo/static-boundary visibility
+- Browser-local static fallback preserving create, inspect, edit and delete workflows when no API is reachable
 - Live `GET /api/archives` ledger with calibrated/battery statistics
 - Create, inspect, edit/update and delete archive records through the real API
 - Outgoing JSON payload frame with a deterministic checksum

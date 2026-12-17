@@ -65,10 +65,14 @@ interface ArchiveRecord {
 }
 
 const configuredApiBaseUrl = import.meta.env.VITE_API_BASE_URL as string | undefined
-const API_BASE_URL = configuredApiBaseUrl === 'same-origin'
+const API_BASE_URL = configuredApiBaseUrl === 'same-origin' || configuredApiBaseUrl === 'local-only'
   ? ''
   : (configuredApiBaseUrl ?? 'https://myarchives-backend.onrender.com').replace(/\/$/, '')
 const ARCHIVE_DEMO = import.meta.env.VITE_ARCHIVE_DEMO === 'true'
+const STATIC_BROWSER_LOCAL = configuredApiBaseUrl === 'local-only' || (!configuredApiBaseUrl && typeof window !== 'undefined' && window.location.hostname.endsWith('.vercel.app'))
+const LOCAL_ARCHIVES_KEY = 'myarchives.local-demo-archives.v1'
+
+type BackendStatus = 'checking' | 'online' | 'offline' | 'local'
 
 const defaultFormValues: ArchiveFormData = {
   number: 99.8,
@@ -89,6 +93,57 @@ function frameChecksum(text: string) {
   return hash.toString(16).padStart(8, '0')
 }
 
+function seedLocalArchives(): ArchiveRecord[] {
+  const now = Date.now()
+  const timestamp = (minutesAgo: number) => new Date(now - minutesAgo * 60_000).toISOString()
+  return [
+    {
+      id: 'local-temp-001',
+      number: 99.8,
+      timestamp: timestamp(4),
+      created_at: timestamp(4),
+      metadata: { source: 'temperature_sensor', location: 'server_room', unit: 'celsius', device_id: 'temp_001', battery_level: 85, calibrated: true, updated: true },
+    },
+    {
+      id: 'local-hum-002',
+      number: 41.6,
+      timestamp: timestamp(13),
+      created_at: timestamp(13),
+      metadata: { source: 'humidity_sensor', location: 'greenhouse', unit: 'percent', device_id: 'hum_002', battery_level: 63, calibrated: true, updated: false },
+    },
+    {
+      id: 'local-pressure-003',
+      number: 101.3,
+      timestamp: timestamp(28),
+      created_at: timestamp(28),
+      metadata: { source: 'pressure_sensor', location: 'roof_array', unit: 'kpa', device_id: 'baro_003', battery_level: 32, calibrated: false, updated: true },
+    },
+  ]
+}
+
+function readLocalArchives(): ArchiveRecord[] {
+  try {
+    const raw = window.localStorage.getItem(LOCAL_ARCHIVES_KEY)
+    if (!raw) {
+      const seeded = seedLocalArchives()
+      window.localStorage.setItem(LOCAL_ARCHIVES_KEY, JSON.stringify(seeded))
+      return seeded
+    }
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed) ? parsed.filter(item => item && typeof item.id === 'string') : []
+  } catch {
+    return seedLocalArchives()
+  }
+}
+
+function writeLocalArchives(records: ArchiveRecord[]) {
+  window.localStorage.setItem(LOCAL_ARCHIVES_KEY, JSON.stringify(records))
+}
+
+function localArchivePayload(record: ArchiveRecord) {
+  return { success: true, data: record, demo: true, local: true, timestamp: new Date().toISOString() }
+}
+
 function timeAgo(value: string) {
   const seconds = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 1000))
   if (seconds < 60) return `${seconds}s ago`
@@ -106,10 +161,10 @@ function App() {
   const [feedLoading, setFeedLoading] = useState(false)
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [editingArchiveId, setEditingArchiveId] = useState<string | null>(null)
-  const [backendStatus, setBackendStatus] = useState<'checking' | 'online' | 'offline'>('checking')
+  const [backendStatus, setBackendStatus] = useState<BackendStatus>(STATIC_BROWSER_LOCAL ? 'local' : 'checking')
   const [latencyMs, setLatencyMs] = useState<number | null>(null)
   const [lastSync, setLastSync] = useState<Date | null>(null)
-  const [healthInfo, setHealthInfo] = useState<HealthInfo | null>(null)
+  const [healthInfo, setHealthInfo] = useState<HealthInfo | null>(STATIC_BROWSER_LOCAL ? { status: 'browser-local static demo', service: 'localStorage telemetry store', demo: true } : null)
   const [inspectedArchive, setInspectedArchive] = useState<ArchiveInspection | null>(null)
   const [inspectLoadingId, setInspectLoadingId] = useState<string | null>(null)
   const { toast } = useToast()
@@ -150,7 +205,18 @@ function App() {
     return { total: archiveFeed.length, calibrated, averageBattery }
   }, [archiveFeed])
 
+  const loadLocalArchives = () => {
+    setArchiveFeed(readLocalArchives().slice(0, 8))
+    setLatencyMs(0)
+    setLastSync(new Date())
+    setFeedLoading(false)
+  }
+
   const loadArchives = async () => {
+    if (backendStatus === 'local') {
+      loadLocalArchives()
+      return
+    }
     setFeedLoading(true)
     const started = performance.now()
     try {
@@ -171,6 +237,12 @@ function App() {
   }
 
   const checkBackendHealth = async () => {
+    if (STATIC_BROWSER_LOCAL) {
+      setBackendStatus('local')
+      setHealthInfo({ status: 'browser-local static demo', service: 'localStorage telemetry store', demo: true })
+      loadLocalArchives()
+      return
+    }
     const started = performance.now()
     try {
       const response = await fetch(`${API_BASE_URL}/health`, {
@@ -181,6 +253,7 @@ function App() {
         },
         mode: 'cors',
         cache: 'no-cache',
+        signal: AbortSignal.timeout(4500),
       })
       setLatencyMs(Math.round(performance.now() - started))
       if (response.ok) {
@@ -188,11 +261,15 @@ function App() {
         setBackendStatus('online')
         void loadArchives()
       } else {
-        setBackendStatus('offline')
+        setBackendStatus('local')
+        setHealthInfo({ status: 'browser-local fallback', service: 'localStorage telemetry store', demo: true })
+        loadLocalArchives()
       }
     } catch (error) {
       console.error('Backend health check failed:', error)
-      setBackendStatus('offline')
+      setBackendStatus('local')
+      setHealthInfo({ status: 'browser-local fallback', service: 'localStorage telemetry store', demo: true })
+      loadLocalArchives()
     }
   }
 
@@ -206,6 +283,17 @@ function App() {
   const deleteArchive = async (id: string) => {
     setDeletingId(id)
     try {
+      if (backendStatus === 'local') {
+        writeLocalArchives(readLocalArchives().filter(archive => archive.id !== id))
+        if (editingArchiveId === id) {
+          setEditingArchiveId(null)
+          reset(defaultFormValues)
+        }
+        if (inspectedArchive?.id === id) setInspectedArchive(null)
+        toast({ title: 'Local archive deleted', description: id, duration: 3500 })
+        loadLocalArchives()
+        return
+      }
       const response = await fetch(`${API_BASE_URL}/api/archives/${id}`, { method: 'DELETE' })
       if (!response.ok) throw new Error(`Delete returned ${response.status}`)
       if (editingArchiveId === id) {
@@ -229,6 +317,10 @@ function App() {
     }
     setInspectLoadingId(archive.id)
     try {
+      if (backendStatus === 'local') {
+        setInspectedArchive({ id: archive.id, payload: localArchivePayload(archive) })
+        return
+      }
       const response = await fetch(`${API_BASE_URL}/api/archives/${archive.id}`, {
         headers: { Accept: 'application/json' },
         cache: 'no-cache',
@@ -266,6 +358,36 @@ function App() {
     setIsLoading(true)
     try {
       const isEditing = Boolean(editingArchiveId)
+      if (backendStatus === 'local') {
+        const records = readLocalArchives()
+        const now = new Date().toISOString()
+        let record: ArchiveRecord
+        if (isEditing && editingArchiveId) {
+          const existing = records.find(item => item.id === editingArchiveId)
+          if (!existing) throw new Error('Archive entry not found in browser-local store')
+          record = { ...existing, number: payload.number, timestamp: now, updated_at: now, metadata: payload.metadata }
+          writeLocalArchives(records.map(item => item.id === editingArchiveId ? record : item))
+        } else {
+          record = {
+            id: `local-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+            number: payload.number,
+            timestamp: now,
+            created_at: now,
+            metadata: payload.metadata,
+          }
+          writeLocalArchives([record, ...records])
+        }
+        if (isEditing) {
+          toast({ title: 'Local archive updated', description: record.id, duration: 5000 })
+          setEditingArchiveId(null)
+          reset(defaultFormValues)
+        } else {
+          setCreatedArchives(previous => [record.id, ...previous.slice(0, 4)])
+          toast({ title: 'Local archive created', description: record.id, duration: 5000 })
+        }
+        loadLocalArchives()
+        return
+      }
       const response = await fetch(`${API_BASE_URL}/api/archives${isEditing ? `/${editingArchiveId}` : ''}`, {
         method: isEditing ? 'PUT' : 'POST',
         headers: {
@@ -327,13 +449,13 @@ function App() {
           <div>
             <div className="mb-3 flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-[0.22em] text-[#8aa9a2]">
               <span className="rounded-full border border-[#79f2c0]/30 bg-[#79f2c0]/10 px-3 py-1 text-[#9ff5cf]">telemetry intake console</span>
-              <span className="rounded-full border border-white/10 px-3 py-1">full CRUD · real API</span>
+              <span className="rounded-full border border-white/10 px-3 py-1">full CRUD · {backendStatus === 'local' ? 'browser-local fallback' : 'real API'}</span>
             </div>
             <h1 className="max-w-3xl text-4xl font-semibold tracking-[-0.045em] text-[#f4fbf7] sm:text-5xl lg:text-6xl">
               MyArchives sensor intake
             </h1>
             <p className="mt-3 max-w-2xl text-sm leading-6 text-[#9bb5ae] sm:text-base">
-              Validate, transmit, edit and delete telemetry archive entries against a live Express API — the interface exposes the request instead of hiding it.
+              {backendStatus === 'local' ? 'Validate, transmit, edit and delete telemetry archive entries in an explicit browser-local static demo — the storage contract stays visible instead of being hidden.' : 'Validate, transmit, edit and delete telemetry archive entries against a live Express API — the interface exposes the request instead of hiding it.'}
             </p>
           </div>
 
@@ -441,7 +563,7 @@ function App() {
                 <div className="flex flex-col gap-3 sm:flex-row">
                   <Button
                     type="submit"
-                    disabled={isLoading || backendStatus === 'offline'}
+                    disabled={isLoading || backendStatus === 'offline' || backendStatus === 'checking'}
                     className="h-12 flex-1 rounded-2xl bg-[#79f2c0] font-mono text-sm font-bold uppercase tracking-[0.14em] text-[#07120e] shadow-[0_0_28px_rgba(121,242,192,0.18)] hover:bg-[#9ff5cf]"
                   >
                     {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : editing ? <FilePenLine className="h-4 w-4" /> : <Send className="h-4 w-4" />}
@@ -468,7 +590,7 @@ function App() {
               </div>
               <pre className="max-h-[330px] overflow-auto whitespace-pre-wrap px-5 py-4 font-mono text-[12px] leading-6 text-[#a6e8ca]">{payloadText}</pre>
               <div className="border-t border-white/10 px-5 py-3 font-mono text-[11px] text-[#78958e]">
-                {editing ? 'PUT' : 'POST'} {(API_BASE_URL || window.location.origin)}/api/archives{editing ? `/${editingArchiveId}` : ''}
+                {backendStatus === 'local' ? `${editing ? 'UPDATE' : 'STORE'} localStorage://${LOCAL_ARCHIVES_KEY}${editing ? `/${editingArchiveId}` : ''}` : `${editing ? 'PUT' : 'POST'} ${(API_BASE_URL || window.location.origin)}/api/archives${editing ? `/${editingArchiveId}` : ''}`}
               </div>
             </section>
           </div>
@@ -478,7 +600,7 @@ function App() {
               <div>
                 <div className="font-mono text-[11px] uppercase tracking-[0.22em] text-[#8aa9a2]">live archive ledger</div>
                 <h2 className="mt-1 text-2xl font-semibold tracking-[-0.025em]">Newest telemetry records</h2>
-                <p className="mt-1 text-sm text-[#8fa9a2]">GET /api/archives · {lastSync ? `synced ${lastSync.toLocaleTimeString()}` : 'waiting for first sync'}</p>
+                <p className="mt-1 text-sm text-[#8fa9a2]">{backendStatus === 'local' ? 'READ localStorage archive ledger' : 'GET /api/archives'} · {lastSync ? `synced ${lastSync.toLocaleTimeString()}` : 'waiting for first sync'}</p>
               </div>
               <div className="flex items-center gap-2">
                 <div className="hidden rounded-full border border-white/10 px-3 py-1.5 font-mono text-xs text-[#9bb5ae] sm:block">
@@ -501,7 +623,7 @@ function App() {
                 <div className="grid h-full min-h-[280px] place-items-center rounded-2xl border border-dashed border-white/12 bg-white/[0.025] text-center">
                   <div>
                     <Database className="mx-auto mb-3 h-8 w-8 text-[#57716c]" />
-                    <p className="font-mono text-sm text-[#8aa9a2]">{feedLoading ? 'Loading archive records…' : backendStatus === 'offline' ? 'Archive API is offline' : 'No archive records loaded yet'}</p>
+                    <p className="font-mono text-sm text-[#8aa9a2]">{feedLoading ? 'Loading archive records…' : backendStatus === 'offline' ? 'Archive API is offline' : backendStatus === 'local' ? 'Browser-local archive ledger is empty' : 'No archive records loaded yet'}</p>
                   </div>
                 </div>
               ) : archiveFeed.map((archive, index) => {
@@ -545,7 +667,7 @@ function App() {
                     {inspectedArchive?.id === archive.id && (
                       <div className="mx-4 mb-4 ml-5 overflow-hidden rounded-xl border border-[#79f2c0]/20 bg-black/28">
                         <div className="flex items-center justify-between border-b border-white/10 px-3 py-2 font-mono text-[11px] uppercase tracking-[0.16em] text-[#8aa9a2]">
-                          <span>GET /api/archives/{archive.id}</span>
+                          <span>{backendStatus === 'local' ? 'READ local archive frame' : `GET /api/archives/${archive.id}`}</span>
                           <span className="text-[#79f2c0]">detail contract</span>
                         </div>
                         <pre className="max-h-64 overflow-auto whitespace-pre-wrap px-3 py-3 font-mono text-[11px] leading-5 text-[#a6e8ca]">{JSON.stringify(inspectedArchive.payload, null, 2)}</pre>
@@ -561,7 +683,7 @@ function App() {
               <span className="text-[#a6e8ca]">{healthInfo ? JSON.stringify({ status: healthInfo.status, service: healthInfo.service, demo: healthInfo.demo }) : '{"status":"checking"}'}</span>
             </div>
             <div className="flex flex-col gap-2 border-t border-white/10 px-5 py-4 font-mono text-[11px] text-[#78958e] sm:flex-row sm:items-center sm:justify-between">
-              <span className="flex items-center gap-2"><RadioTower className="h-3.5 w-3.5 text-[#79f2c0]" />{ARCHIVE_DEMO ? 'explicit demo archive API' : 'archive API'} · full CRUD visible in the interface</span>
+              <span className="flex items-center gap-2"><RadioTower className="h-3.5 w-3.5 text-[#79f2c0]" />{backendStatus === 'local' ? 'explicit browser-local fallback' : ARCHIVE_DEMO ? 'explicit demo archive API' : 'archive API'} · full CRUD visible in the interface</span>
               <span className="flex items-center gap-2"><ShieldCheck className="h-3.5 w-3.5 text-[#f4b95f]" />validated numeric payload · battery constrained 0-100</span>
             </div>
             {createdArchives.length > 0 && (
