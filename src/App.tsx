@@ -415,8 +415,6 @@ function App() {
                     <Input
                       id="battery_level"
                       type="number"
-                      min="0"
-                      max="100"
                       placeholder="85"
                       {...register('battery_level', {
                         min: { value: 0, message: 'Battery must be 0 or higher' },
