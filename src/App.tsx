@@ -590,7 +590,7 @@ function App() {
               </div>
               <pre className="max-h-[330px] overflow-auto whitespace-pre-wrap px-5 py-4 font-mono text-[12px] leading-6 text-[#a6e8ca]">{payloadText}</pre>
               <div className="border-t border-white/10 px-5 py-3 font-mono text-[11px] text-[#78958e]">
-                {backendStatus === 'local' ? `${editing ? 'UPDATE' : 'STORE'} localStorage://${LOCAL_ARCHIVES_KEY}${editing ? `/${editingArchiveId}` : ''}` : `${backendStatus === 'local' ? (editing ? 'LOCAL UPDATE' : 'LOCAL WRITE') : editing ? 'PUT' : 'POST'} ${(API_BASE_URL || window.location.origin)}/api/archives${editing ? `/${editingArchiveId}` : ''}`}
+                {backendStatus === 'local' ? `${editing ? 'UPDATE' : 'STORE'} localStorage://${LOCAL_ARCHIVES_KEY}${editing ? `/${editingArchiveId}` : ''}` : `${editing ? 'PUT' : 'POST'} ${(API_BASE_URL || window.location.origin)}/api/archives${editing ? `/${editingArchiveId}` : ''}`}
               </div>
             </section>
           </div>
