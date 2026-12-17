@@ -36,10 +36,12 @@ VITE_API_BASE_URL=same-origin VITE_ARCHIVE_DEMO=true npm run build
 
 - Required numeric measurement validation
 - Source, location, unit, device and battery metadata
-- Backend health monitoring and retry
-- Live `GET /api/archives` feed
-- Create and delete archive records through the real API
-- Responsive desktop/mobile layout
+- Backend health monitoring with latency and explicit demo-boundary visibility
+- Live `GET /api/archives` ledger with calibrated/battery statistics
+- Create, inspect, edit/update and delete archive records through the real API
+- Outgoing JSON payload frame with a deterministic checksum
+- Per-record `GET /api/archives/:id` detail inspector inside the interface
+- Responsive telemetry-console desktop/mobile layout
 
 ## License
 

@@ -11,6 +11,7 @@ import {
   BatteryMedium,
   CheckCircle2,
   Database,
+  FileJson,
   FilePenLine,
   Loader2,
   RadioTower,
@@ -32,6 +33,18 @@ interface ArchiveFormData {
   battery_level?: number
   calibrated: boolean
   updated: boolean
+}
+
+interface HealthInfo {
+  status?: string
+  service?: string
+  demo?: boolean
+  timestamp?: string
+}
+
+interface ArchiveInspection {
+  id: string
+  payload: unknown
 }
 
 interface ArchiveRecord {
@@ -96,6 +109,9 @@ function App() {
   const [backendStatus, setBackendStatus] = useState<'checking' | 'online' | 'offline'>('checking')
   const [latencyMs, setLatencyMs] = useState<number | null>(null)
   const [lastSync, setLastSync] = useState<Date | null>(null)
+  const [healthInfo, setHealthInfo] = useState<HealthInfo | null>(null)
+  const [inspectedArchive, setInspectedArchive] = useState<ArchiveInspection | null>(null)
+  const [inspectLoadingId, setInspectLoadingId] = useState<string | null>(null)
   const { toast } = useToast()
 
   const {
@@ -168,6 +184,7 @@ function App() {
       })
       setLatencyMs(Math.round(performance.now() - started))
       if (response.ok) {
+        setHealthInfo(await response.json().catch(() => null))
         setBackendStatus('online')
         void loadArchives()
       } else {
@@ -195,12 +212,34 @@ function App() {
         setEditingArchiveId(null)
         reset(defaultFormValues)
       }
+      if (inspectedArchive?.id === id) setInspectedArchive(null)
       toast({ title: 'Archive deleted', description: id, duration: 3500 })
       await loadArchives()
     } catch (error) {
       toast({ title: 'Delete failed', description: error instanceof Error ? error.message : 'Unknown error', variant: 'destructive' })
     } finally {
       setDeletingId(null)
+    }
+  }
+
+  const inspectArchive = async (archive: ArchiveRecord) => {
+    if (inspectedArchive?.id === archive.id) {
+      setInspectedArchive(null)
+      return
+    }
+    setInspectLoadingId(archive.id)
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/archives/${archive.id}`, {
+        headers: { Accept: 'application/json' },
+        cache: 'no-cache',
+      })
+      if (!response.ok) throw new Error(`Archive detail returned ${response.status}`)
+      const payload = await response.json()
+      setInspectedArchive({ id: archive.id, payload })
+    } catch (error) {
+      toast({ title: 'Inspection failed', description: error instanceof Error ? error.message : 'Unknown error', variant: 'destructive' })
+    } finally {
+      setInspectLoadingId(null)
     }
   }
 
@@ -330,7 +369,7 @@ function App() {
                 </span>
               </div>
 
-              <form onSubmit={handleSubmit(submitArchiveData)} className="space-y-5 px-5 py-5">
+              <form noValidate onSubmit={handleSubmit(submitArchiveData)} className="space-y-5 px-5 py-5">
                 <div className="grid grid-cols-[1fr_118px] gap-3">
                   <div className="space-y-2">
                     <Label htmlFor="number" className={labelClass}>reading</Label>
@@ -494,6 +533,9 @@ function App() {
                         </div>
                       </div>
                       <div className="flex items-center gap-2 xl:flex-col xl:items-end">
+                        <Button type="button" variant="outline" size="sm" onClick={() => inspectArchive(archive)} disabled={inspectLoadingId === archive.id} className="rounded-full border-[#79f2c0]/20 bg-transparent font-mono text-xs text-[#9ff5cf] hover:bg-[#79f2c0]/10 hover:text-[#c8f9e3]">
+                          {inspectLoadingId === archive.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileJson className="h-3.5 w-3.5" />} inspect
+                        </Button>
                         <Button type="button" variant="outline" size="sm" onClick={() => startEdit(archive)} className="rounded-full border-white/15 bg-transparent font-mono text-xs text-[#e9f4ef] hover:bg-white/10 hover:text-white">
                           <FilePenLine className="h-3.5 w-3.5" /> edit
                         </Button>
@@ -502,11 +544,24 @@ function App() {
                         </Button>
                       </div>
                     </div>
+                    {inspectedArchive?.id === archive.id && (
+                      <div className="mx-4 mb-4 ml-5 overflow-hidden rounded-xl border border-[#79f2c0]/20 bg-black/28">
+                        <div className="flex items-center justify-between border-b border-white/10 px-3 py-2 font-mono text-[11px] uppercase tracking-[0.16em] text-[#8aa9a2]">
+                          <span>GET /api/archives/{archive.id}</span>
+                          <span className="text-[#79f2c0]">detail contract</span>
+                        </div>
+                        <pre className="max-h-64 overflow-auto whitespace-pre-wrap px-3 py-3 font-mono text-[11px] leading-5 text-[#a6e8ca]">{JSON.stringify(inspectedArchive.payload, null, 2)}</pre>
+                      </div>
+                    )}
                   </article>
                 )
               })}
             </div>
 
+            <div className="border-t border-white/10 px-5 py-3 font-mono text-[11px] leading-5 text-[#78958e]">
+              <span className="text-[#8aa9a2]">GET /health → </span>
+              <span className="text-[#a6e8ca]">{healthInfo ? JSON.stringify({ status: healthInfo.status, service: healthInfo.service, demo: healthInfo.demo }) : '{"status":"checking"}'}</span>
+            </div>
             <div className="flex flex-col gap-2 border-t border-white/10 px-5 py-4 font-mono text-[11px] text-[#78958e] sm:flex-row sm:items-center sm:justify-between">
               <span className="flex items-center gap-2"><RadioTower className="h-3.5 w-3.5 text-[#79f2c0]" />{ARCHIVE_DEMO ? 'explicit demo archive API' : 'archive API'} · full CRUD visible in the interface</span>
               <span className="flex items-center gap-2"><ShieldCheck className="h-3.5 w-3.5 text-[#f4b95f]" />validated numeric payload · battery constrained 0-100</span>
