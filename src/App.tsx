@@ -436,65 +436,63 @@ function App() {
     }
   }
 
-  const inputClass = 'h-11 border-white/10 bg-white/[0.055] font-mono text-sm text-[#e9f4ef] placeholder:text-[#57716c] focus-visible:ring-[#79f2c0]/50 focus-visible:ring-offset-0'
-  const labelClass = 'font-mono text-[11px] uppercase tracking-[0.18em] text-[#8aa9a2]'
+  const inputClass = 'h-11 border-[#cbd8d4] bg-white font-mono text-sm text-[#172422] placeholder:text-[#8a9b96] shadow-sm focus-visible:ring-[#0d6865]/35 focus-visible:ring-offset-0'
+  const labelClass = 'text-[12px] font-medium text-[#526760]'
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-[#0c1519] text-[#e9f4ef]">
-      <div className="pointer-events-none fixed inset-0 opacity-[0.16]" style={{ backgroundImage: 'linear-gradient(rgba(121,242,192,0.12) 1px, transparent 1px), linear-gradient(90deg, rgba(121,242,192,0.12) 1px, transparent 1px)', backgroundSize: '44px 44px' }} />
-      <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_15%_0%,rgba(121,242,192,0.13),transparent_30%),radial-gradient(circle_at_90%_12%,rgba(244,185,95,0.10),transparent_28%),linear-gradient(180deg,rgba(12,21,25,0),#0c1519_82%)]" />
+    <div className="min-h-screen overflow-x-hidden bg-[#f4f7f5] text-[#172422]">
 
       <main className="relative mx-auto flex min-h-screen w-full max-w-[1480px] flex-col px-4 py-5 sm:px-6 lg:px-8">
-        <header className="flex flex-col gap-4 border-b border-white/10 pb-5 lg:flex-row lg:items-end lg:justify-between">
+        <header className="flex flex-col gap-4 border-b border-[#d7e2de] pb-5 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <div className="mb-3 flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-[0.22em] text-[#8aa9a2]">
-              <span className="rounded-full border border-[#79f2c0]/30 bg-[#79f2c0]/10 px-3 py-1 text-[#9ff5cf]">telemetry intake console</span>
-              <span className="rounded-full border border-white/10 px-3 py-1">full CRUD · {backendStatus === 'local' ? 'browser-local fallback' : 'real API'}</span>
+            <div className="mb-2 flex flex-wrap items-center gap-2 text-[12px] font-medium text-[#526760]">
+              <span className="rounded-full border border-[#b8d5cf] bg-[#e9f3f0] px-3 py-1 text-[#0d6865]">MyArchives</span>
+              <span className="rounded-full border border-[#d7e2de] bg-white px-3 py-1">Full CRUD · {backendStatus === 'local' ? 'browser-local demo store' : 'real API'}</span>
             </div>
-            <h1 className="max-w-3xl text-4xl font-semibold tracking-[-0.045em] text-[#f4fbf7] sm:text-5xl lg:text-6xl">
-              MyArchives sensor intake
+            <h1 className="max-w-3xl text-3xl font-semibold tracking-[-0.035em] text-[#172422] sm:text-4xl lg:text-[42px] lg:leading-[1.05]">
+              Telemetry archive
             </h1>
-            <p className="mt-3 max-w-2xl text-sm leading-6 text-[#9bb5ae] sm:text-base">
-              {backendStatus === 'local' ? 'Validate, transmit, edit and delete telemetry archive entries in an explicit browser-local static demo — the storage contract stays visible instead of being hidden.' : 'Validate, transmit, edit and delete telemetry archive entries against a live Express API — the interface exposes the request instead of hiding it.'}
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-[#526760]">
+              {backendStatus === 'local' ? 'Create, inspect, edit and delete telemetry records in a browser-local demo store — writes stay in this browser and the storage contract remains visible.' : 'Create, inspect, edit and delete telemetry records against a live Express API — the interface exposes the exact request contract.'}
             </p>
           </div>
 
-          <div className="grid grid-cols-3 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.045] font-mono text-center backdrop-blur">
-            <div className="border-r border-white/10 px-4 py-3">
-              <div className="text-[10px] uppercase tracking-[0.18em] text-[#78958e]">api</div>
-              <div className={`mt-1 flex items-center justify-center gap-1.5 text-sm ${backendStatus === 'online' ? 'text-[#79f2c0]' : backendStatus === 'offline' ? 'text-[#ff8b7a]' : 'text-[#f4b95f]'}`}>
-                <span className={`h-2 w-2 rounded-full ${backendStatus === 'online' ? 'bg-[#79f2c0] shadow-[0_0_14px_#79f2c0]' : backendStatus === 'offline' ? 'bg-[#ff8b7a]' : 'bg-[#f4b95f]'}`} />
+          <div className="grid grid-cols-3 overflow-hidden rounded-2xl border border-[#d7e2de] bg-white font-mono text-center shadow-sm">
+            <div className="border-r border-[#d7e2de] px-4 py-3">
+              <div className="font-mono text-[11px] text-[#687d75]">API</div>
+              <div className={`mt-1 flex items-center justify-center gap-1.5 text-sm ${backendStatus === 'online' ? 'text-[#237655]' : backendStatus === 'offline' ? 'text-[#b42318]' : 'text-[#9a5b13]'}`}>
+                <span className={`h-2 w-2 rounded-full ${backendStatus === 'online' ? 'bg-[#237655]' : backendStatus === 'offline' ? 'bg-[#b42318]' : 'bg-[#9a5b13]'}`} />
                 {backendStatus}
               </div>
             </div>
-            <div className="border-r border-white/10 px-4 py-3">
-              <div className="text-[10px] uppercase tracking-[0.18em] text-[#78958e]">latency</div>
-              <div className="mt-1 text-sm text-[#e9f4ef]">{latencyMs === null ? '—' : `${latencyMs}ms`}</div>
+            <div className="border-r border-[#d7e2de] px-4 py-3">
+              <div className="font-mono text-[11px] text-[#687d75]">Latency</div>
+              <div className="mt-1 text-sm text-[#172422]">{latencyMs === null ? '—' : `${latencyMs}ms`}</div>
             </div>
             <div className="px-4 py-3">
-              <div className="text-[10px] uppercase tracking-[0.18em] text-[#78958e]">records</div>
-              <div className="mt-1 text-sm text-[#e9f4ef]">{stats.total}</div>
+              <div className="font-mono text-[11px] text-[#687d75]">Records</div>
+              <div className="mt-1 text-sm text-[#172422]">{stats.total}</div>
             </div>
           </div>
         </header>
 
         <section className="mt-5 grid flex-1 gap-5 lg:grid-cols-[440px_minmax(0,1fr)]">
           <div className="flex flex-col gap-5">
-            <section className="rounded-3xl border border-white/10 bg-[#111f24]/92 shadow-[0_24px_80px_rgba(0,0,0,0.28)] backdrop-blur">
-              <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
+            <section className="rounded-2xl border border-[#d7e2de] bg-white shadow-[0_14px_38px_rgba(35,58,53,0.08)]">
+              <div className="flex items-center justify-between border-b border-[#d7e2de] px-5 py-4">
                 <div>
-                  <div className="font-mono text-[11px] uppercase tracking-[0.22em] text-[#8aa9a2]">intake composer</div>
-                  <h2 className="mt-1 text-xl font-semibold tracking-[-0.02em]">{editing ? 'Edit archive frame' : 'New archive frame'}</h2>
+                  <div className="text-xs font-medium text-[#61766f]">Record composer</div>
+                  <h2 className="mt-1 text-xl font-semibold tracking-[-0.02em]">{editing ? 'Edit telemetry record' : 'New telemetry record'}</h2>
                 </div>
-                <span className={`rounded-full border px-3 py-1 font-mono text-xs ${editing ? 'border-[#f4b95f]/40 bg-[#f4b95f]/10 text-[#f4b95f]' : 'border-[#79f2c0]/35 bg-[#79f2c0]/10 text-[#79f2c0]'}`}>
-                  {backendStatus === 'local' ? (editing ? 'LOCAL UPDATE' : 'LOCAL WRITE') : editing ? 'PUT' : 'POST'}
+                <span className={`rounded-full border px-3 py-1 font-mono text-xs ${editing ? 'border-[#f4b95f]/40 bg-[#9a5b13]/10 text-[#9a5b13]' : 'border-[#79f2c0]/35 bg-[#237655]/10 text-[#237655]'}`}>
+                  {backendStatus === 'local' ? (editing ? 'Local update' : 'Local save') : editing ? 'PUT' : 'POST'}
                 </span>
               </div>
 
-              <form noValidate onSubmit={handleSubmit(submitArchiveData)} className="space-y-5 px-5 py-5">
+              <form noValidate onSubmit={handleSubmit(submitArchiveData)} className="space-y-4 px-4 py-4 sm:space-y-5 sm:px-5 sm:py-5">
                 <div className="grid grid-cols-[1fr_118px] gap-3">
                   <div className="space-y-2">
-                    <Label htmlFor="number" className={labelClass}>reading</Label>
+                    <Label htmlFor="number" className={labelClass}>Reading</Label>
                     <Input
                       id="number"
                       type="number"
@@ -505,35 +503,38 @@ function App() {
                         min: { value: 0, message: 'Number must be positive' },
                         valueAsNumber: true,
                       })}
-                      className={`${inputClass} text-xl font-semibold text-[#9ff5cf] ${errors.number ? 'border-[#ff8b7a]' : ''}`}
+                      className={`${inputClass} text-xl font-semibold text-[#0d6865] ${errors.number ? 'border-[#ff8b7a]' : ''}`}
                     />
-                    {errors.number && <p className="text-xs text-[#ff9c8e]">{errors.number.message}</p>}
+                    {errors.number && <p className="text-xs text-[#b42318]">{errors.number.message}</p>}
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="unit" className={labelClass}>unit</Label>
+                    <Label htmlFor="unit" className={labelClass}>Unit</Label>
                     <Input id="unit" placeholder="celsius" {...register('unit', { required: 'Unit is required' })} className={`${inputClass} ${errors.unit ? 'border-[#ff8b7a]' : ''}`} />
-                    {errors.unit && <p className="text-xs text-[#ff9c8e]">{errors.unit.message}</p>}
+                    {errors.unit && <p className="text-xs text-[#b42318]">{errors.unit.message}</p>}
                   </div>
                 </div>
 
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="space-y-2">
-                    <Label htmlFor="source" className={labelClass}>source</Label>
+                    <Label htmlFor="source" className={labelClass}>Source</Label>
                     <Input id="source" placeholder="temperature_sensor" {...register('source', { required: 'Source is required' })} className={`${inputClass} ${errors.source ? 'border-[#ff8b7a]' : ''}`} />
-                    {errors.source && <p className="text-xs text-[#ff9c8e]">{errors.source.message}</p>}
+                    {errors.source && <p className="text-xs text-[#b42318]">{errors.source.message}</p>}
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="location" className={labelClass}>location</Label>
+                    <Label htmlFor="location" className={labelClass}>Location</Label>
                     <Input id="location" placeholder="server_room" {...register('location', { required: 'Location is required' })} className={`${inputClass} ${errors.location ? 'border-[#ff8b7a]' : ''}`} />
-                    {errors.location && <p className="text-xs text-[#ff9c8e]">{errors.location.message}</p>}
+                    {errors.location && <p className="text-xs text-[#b42318]">{errors.location.message}</p>}
                   </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-2">
-                    <Label htmlFor="device_id" className={labelClass}>device id</Label>
+                    <Label htmlFor="device_id" className={labelClass}>Device ID</Label>
                     <Input id="device_id" placeholder="temp_001" {...register('device_id', { required: 'Device ID is required' })} className={`${inputClass} ${errors.device_id ? 'border-[#ff8b7a]' : ''}`} />
-                    {errors.device_id && <p className="text-xs text-[#ff9c8e]">{errors.device_id.message}</p>}
+                    {errors.device_id && <p className="text-xs text-[#b42318]">{errors.device_id.message}</p>}
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="battery_level" className={labelClass}>battery</Label>
+                    <Label htmlFor="battery_level" className={labelClass}>Battery</Label>
                     <Input
                       id="battery_level"
                       type="number"
@@ -545,18 +546,18 @@ function App() {
                       })}
                       className={`${inputClass} ${errors.battery_level ? 'border-[#ff8b7a]' : ''}`}
                     />
-                    {errors.battery_level && <p className="text-xs text-[#ff9c8e]">{errors.battery_level.message}</p>}
+                    {errors.battery_level && <p className="text-xs text-[#b42318]">{errors.battery_level.message}</p>}
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
-                  <label htmlFor="calibrated" className="flex cursor-pointer items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.045] px-3 py-3">
-                    <Checkbox id="calibrated" checked={calibratedValue} onCheckedChange={checked => setValue('calibrated', !!checked)} className="border-[#79f2c0]/50 data-[state=checked]:border-[#79f2c0] data-[state=checked]:bg-[#79f2c0] data-[state=checked]:text-[#0c1519]" />
-                    <span className="font-mono text-xs uppercase tracking-[0.16em] text-[#b9cdc7]">calibrated</span>
+                  <label htmlFor="calibrated" className="flex cursor-pointer items-center gap-3 rounded-2xl border border-[#d7e2de] bg-[#f7faf9] px-3 py-3">
+                    <Checkbox id="calibrated" checked={calibratedValue} onCheckedChange={checked => setValue('calibrated', !!checked)} className="border-[#79f2c0]/50 data-[state=checked]:border-[#79f2c0] data-[state=checked]:bg-[#237655] data-[state=checked]:text-[#0c1519]" />
+                    <span className="text-sm font-medium text-[#445a53]">Calibrated</span>
                   </label>
-                  <label htmlFor="updated" className="flex cursor-pointer items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.045] px-3 py-3">
-                    <Checkbox id="updated" checked={updatedValue} onCheckedChange={checked => setValue('updated', !!checked)} className="border-[#f4b95f]/50 data-[state=checked]:border-[#f4b95f] data-[state=checked]:bg-[#f4b95f] data-[state=checked]:text-[#0c1519]" />
-                    <span className="font-mono text-xs uppercase tracking-[0.16em] text-[#b9cdc7]">updated</span>
+                  <label htmlFor="updated" className="flex cursor-pointer items-center gap-3 rounded-2xl border border-[#d7e2de] bg-[#f7faf9] px-3 py-3">
+                    <Checkbox id="updated" checked={updatedValue} onCheckedChange={checked => setValue('updated', !!checked)} className="border-[#f4b95f]/50 data-[state=checked]:border-[#f4b95f] data-[state=checked]:bg-[#9a5b13] data-[state=checked]:text-[#0c1519]" />
+                    <span className="text-sm font-medium text-[#445a53]">Updated</span>
                   </label>
                 </div>
 
@@ -564,29 +565,28 @@ function App() {
                   <Button
                     type="submit"
                     disabled={isLoading || backendStatus === 'offline' || backendStatus === 'checking'}
-                    className="h-12 flex-1 rounded-2xl bg-[#79f2c0] font-mono text-sm font-bold uppercase tracking-[0.14em] text-[#07120e] shadow-[0_0_28px_rgba(121,242,192,0.18)] hover:bg-[#9ff5cf]"
+                    className="h-12 flex-1 rounded-2xl bg-[#0d6865] text-sm font-semibold text-white shadow-sm transition hover:bg-[#0a5754] active:bg-[#084845] focus-visible:ring-[#0d6865]/35"
                   >
-                    {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : editing ? <FilePenLine className="h-4 w-4" /> : <Send className="h-4 w-4" />}
-                    {isLoading ? 'transmitting' : editing ? 'commit update' : 'transmit frame'}
+                    {isLoading ? <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" /> : editing ? <FilePenLine className="h-4 w-4" /> : <Send className="h-4 w-4" />}
+                    {isLoading ? 'Saving' : editing ? 'Update reading' : 'Save reading'}
                   </Button>
                   {editing ? (
-                    <Button type="button" variant="outline" onClick={cancelEdit} disabled={isLoading} className="h-12 rounded-2xl border-white/15 bg-transparent text-[#e9f4ef] hover:bg-white/10 hover:text-white">
-                      <X className="h-4 w-4" /> cancel
+                    <Button type="button" variant="outline" onClick={cancelEdit} disabled={isLoading} className="h-12 rounded-2xl border-[#cbd8d4] bg-transparent text-[#172422] hover:bg-[#eef4f1] active:bg-[#dfe9e6] hover:text-[#172422]">
+                      <X className="h-4 w-4" /> Cancel
                     </Button>
                   ) : (
-                    <Button type="button" variant="outline" onClick={() => reset(defaultFormValues)} disabled={isLoading} className="h-12 rounded-2xl border-white/15 bg-transparent text-[#e9f4ef] hover:bg-white/10 hover:text-white">
-                      <RotateCcw className="h-4 w-4" /> reset
+                    <Button type="button" variant="outline" onClick={() => reset(defaultFormValues)} disabled={isLoading} className="h-12 rounded-2xl border-[#cbd8d4] bg-transparent text-[#172422] hover:bg-[#eef4f1] active:bg-[#dfe9e6] hover:text-[#172422]">
+                      <RotateCcw className="h-4 w-4" /> Reset
                     </Button>
                   )}
                 </div>
               </form>
             </section>
 
-            <section className="relative overflow-hidden rounded-3xl border border-[#79f2c0]/20 bg-[#07110f]/95 shadow-[0_24px_80px_rgba(0,0,0,0.30)]">
-              <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#79f2c0] to-transparent opacity-70" />
-              <div className="flex items-center justify-between border-b border-white/10 px-5 py-4 font-mono text-[11px] uppercase tracking-[0.18em] text-[#8aa9a2]">
-                <span>outgoing frame</span>
-                <span className="text-[#79f2c0]">crc {checksum}</span>
+            <section className="relative overflow-hidden rounded-2xl border border-[#23423c] bg-[#07110f] shadow-[0_10px_28px_rgba(23,36,34,0.12)]">
+              <div className="flex items-center justify-between border-b border-white/10 px-5 py-4 font-mono text-[11px] uppercase tracking-[0.18em] text-[#78958e]">
+                <span>request payload</span>
+                <span className="text-[#7ee0b4]">crc {checksum}</span>
               </div>
               <pre className="max-h-[330px] overflow-auto whitespace-pre-wrap px-5 py-4 font-mono text-[12px] leading-6 text-[#a6e8ca]">{payloadText}</pre>
               <div className="border-t border-white/10 px-5 py-3 font-mono text-[11px] text-[#78958e]">
@@ -595,80 +595,75 @@ function App() {
             </section>
           </div>
 
-          <section className="flex min-h-[620px] flex-col rounded-3xl border border-white/10 bg-[#101b20]/92 shadow-[0_24px_80px_rgba(0,0,0,0.28)] backdrop-blur">
-            <div className="flex flex-col gap-4 border-b border-white/10 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <section className="flex min-h-[620px] flex-col rounded-2xl border border-[#d7e2de] bg-white shadow-[0_14px_38px_rgba(35,58,53,0.08)]">
+            <div className="flex flex-col gap-4 border-b border-[#d7e2de] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <div className="font-mono text-[11px] uppercase tracking-[0.22em] text-[#8aa9a2]">live archive ledger</div>
-                <h2 className="mt-1 text-2xl font-semibold tracking-[-0.025em]">Newest telemetry records</h2>
-                <p className="mt-1 text-sm text-[#8fa9a2]">{backendStatus === 'local' ? 'READ localStorage archive ledger' : 'GET /api/archives'} · {lastSync ? `synced ${lastSync.toLocaleTimeString()}` : 'waiting for first sync'}</p>
+                <div className="text-xs font-medium text-[#61766f]">Archive ledger</div>
+                <h2 className="mt-1 text-2xl font-semibold tracking-[-0.025em]">Newest records</h2>
+                <p className="mt-1 text-sm text-[#61766f]">{backendStatus === 'local' ? 'READ localStorage ledger' : 'GET /api/archives'} · {lastSync ? `synced ${lastSync.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : 'waiting for first sync'}</p>
               </div>
               <div className="flex items-center gap-2">
-                <div className="hidden rounded-full border border-white/10 px-3 py-1.5 font-mono text-xs text-[#9bb5ae] sm:block">
+                <div className="hidden rounded-full border border-[#d7e2de] px-3 py-1.5 font-mono text-xs text-[#526760] sm:block">
                   {stats.calibrated}/{stats.total} calibrated · {stats.averageBattery === null ? '—' : `${stats.averageBattery}% avg battery`}
                 </div>
-                <Button type="button" variant="outline" onClick={loadArchives} disabled={feedLoading} className="rounded-full border-white/15 bg-transparent text-[#e9f4ef] hover:bg-white/10 hover:text-white">
-                  <RefreshCw className={`h-4 w-4 ${feedLoading ? 'animate-spin' : ''}`} /> refresh
+                <Button type="button" variant="outline" onClick={loadArchives} disabled={feedLoading} className="rounded-full border-[#cbd8d4] bg-transparent text-[#172422] hover:bg-[#eef4f1] active:bg-[#dfe9e6] hover:text-[#172422]">
+                  <RefreshCw className={`h-4 w-4 ${feedLoading ? 'animate-spin motion-reduce:animate-none' : ''}`} /> Refresh
                 </Button>
               </div>
             </div>
 
-            <div className="grid grid-cols-3 border-b border-white/10 font-mono text-center text-[11px] uppercase tracking-[0.18em] text-[#78958e]">
-              <div className="border-r border-white/10 px-3 py-3"><span className="block text-lg normal-case tracking-normal text-[#e9f4ef]">{stats.total}</span>records</div>
-              <div className="border-r border-white/10 px-3 py-3"><span className="block text-lg normal-case tracking-normal text-[#79f2c0]">{stats.calibrated}</span>calibrated</div>
-              <div className="px-3 py-3"><span className="block text-lg normal-case tracking-normal text-[#f4b95f]">{stats.averageBattery ?? '—'}</span>avg battery</div>
-            </div>
 
             <div className="flex-1 space-y-3 overflow-y-auto p-4 sm:p-5">
               {archiveFeed.length === 0 ? (
-                <div className="grid h-full min-h-[280px] place-items-center rounded-2xl border border-dashed border-white/12 bg-white/[0.025] text-center">
+                <div className="grid h-full min-h-[280px] place-items-center rounded-2xl border border-dashed border-[#cbd8d4] bg-[#f8fbfa] text-center">
                   <div>
-                    <Database className="mx-auto mb-3 h-8 w-8 text-[#57716c]" />
-                    <p className="font-mono text-sm text-[#8aa9a2]">{feedLoading ? 'Loading archive records…' : backendStatus === 'offline' ? 'Archive API is offline' : backendStatus === 'local' ? 'Browser-local archive ledger is empty' : 'No archive records loaded yet'}</p>
+                    <Database className="mx-auto mb-3 h-8 w-8 text-[#8a9b96]" />
+                    <p className="font-mono text-sm text-[#61766f]">{feedLoading ? 'Loading archive records…' : backendStatus === 'offline' ? 'Archive API is offline' : backendStatus === 'local' ? 'Browser-local archive ledger is empty' : 'No archive records loaded yet'}</p>
                   </div>
                 </div>
               ) : archiveFeed.map((archive, index) => {
                 const battery = archive.metadata?.battery_level
                 const lowBattery = typeof battery === 'number' && battery < 35
                 return (
-                  <article key={archive.id} className={`group relative overflow-hidden rounded-2xl border bg-white/[0.035] transition hover:bg-white/[0.055] ${editingArchiveId === archive.id ? 'border-[#f4b95f]/55 shadow-[0_0_0_1px_rgba(244,185,95,0.18)]' : 'border-white/10'}`}>
-                    <div className={`absolute inset-y-0 left-0 w-1 ${index === 0 ? 'bg-[#79f2c0]' : 'bg-white/10'}`} />
+                  <article key={archive.id} className={`group relative overflow-hidden rounded-2xl border transition hover:border-[#b8d5cf] hover:shadow-sm ${editingArchiveId === archive.id ? 'border-[#c9822e] bg-[#fffaf1] shadow-[0_0_0_1px_rgba(201,130,46,0.16)]' : 'border-[#d7e2de] bg-white'}`}>
+                    <div className={`absolute inset-y-0 left-0 w-1 ${index === 0 ? 'bg-[#0d6865]' : 'bg-[#e3ebe8]'}`} />
                     <div className="grid gap-4 p-4 pl-5 xl:grid-cols-[150px_minmax(0,1fr)_auto] xl:items-center">
                       <div>
-                        <div className="font-mono text-3xl font-semibold tracking-[-0.04em] text-[#9ff5cf]">
-                          {archive.number}<span className="ml-1 text-sm font-normal text-[#8aa9a2]">{archive.metadata?.unit ?? ''}</span>
+                        <div className="font-mono text-3xl font-semibold tracking-[-0.04em] text-[#0d6865]">
+                          {archive.number}<span className="ml-1 text-sm font-normal text-[#61766f]">{archive.metadata?.unit ?? ''}</span>
                         </div>
-                        <div className="mt-1 font-mono text-[11px] uppercase tracking-[0.16em] text-[#78958e]">{timeAgo(archive.created_at)}</div>
+                        <div className="mt-1 font-mono text-[11px] uppercase tracking-[0.16em] text-[#687d75]">{timeAgo(archive.created_at)}</div>
                       </div>
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="rounded-full border border-white/10 bg-white/[0.05] px-2.5 py-1 font-mono text-xs text-[#dcebe5]">{archive.metadata?.device_id ?? 'unknown-device'}</span>
-                          <span className="rounded-full border border-white/10 px-2.5 py-1 font-mono text-xs text-[#9bb5ae]">{archive.metadata?.location ?? 'unknown-location'}</span>
-                          <span className="rounded-full border border-white/10 px-2.5 py-1 font-mono text-xs text-[#9bb5ae]">{archive.metadata?.source ?? 'unknown-source'}</span>
+                          <span className="rounded-full border border-[#d7e2de] bg-[#f4f8f6] px-2.5 py-1 font-mono text-xs text-[#243832]">{archive.metadata?.device_id ?? 'unknown-device'}</span>
+                          <span className="rounded-full border border-[#d7e2de] px-2.5 py-1 font-mono text-xs text-[#526760]">{archive.metadata?.location ?? 'unknown-location'}</span>
+                          <span className="rounded-full border border-[#d7e2de] px-2.5 py-1 font-mono text-xs text-[#526760]">{archive.metadata?.source ?? 'unknown-source'}</span>
                         </div>
-                        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-[11px] text-[#78958e]">
+                        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-[11px] text-[#687d75]">
                           <span>{archive.id}</span>
-                          <span className="flex items-center gap-1.5"><BatteryMedium className={`h-3.5 w-3.5 ${lowBattery ? 'text-[#ff9c8e]' : 'text-[#f4b95f]'}`} />{battery ?? '—'}%</span>
-                          {archive.metadata?.calibrated && <span className="flex items-center gap-1.5 text-[#79f2c0]"><CheckCircle2 className="h-3.5 w-3.5" />calibrated</span>}
-                          {archive.updated_at && <span className="text-[#f4b95f]">updated</span>}
+                          <span className="flex items-center gap-1.5"><BatteryMedium className={`h-3.5 w-3.5 ${lowBattery ? 'text-[#ff9c8e]' : 'text-[#9a5b13]'}`} />{battery ?? '—'}%</span>
+                          {archive.metadata?.calibrated && <span className="flex items-center gap-1.5 text-[#237655]"><CheckCircle2 className="h-3.5 w-3.5" />Calibrated</span>}
+                          {archive.updated_at && <span className="text-[#9a5b13]">Updated</span>}
                         </div>
                       </div>
                       <div className="flex items-center gap-2 xl:flex-col xl:items-end">
-                        <Button type="button" variant="outline" size="sm" onClick={() => inspectArchive(archive)} disabled={inspectLoadingId === archive.id} className="rounded-full border-[#79f2c0]/20 bg-transparent font-mono text-xs text-[#9ff5cf] hover:bg-[#79f2c0]/10 hover:text-[#c8f9e3]">
-                          {inspectLoadingId === archive.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileJson className="h-3.5 w-3.5" />} inspect
+                        <Button type="button" variant="outline" size="sm" onClick={() => inspectArchive(archive)} disabled={inspectLoadingId === archive.id} className="rounded-full border-[#b8d5cf] bg-white text-xs font-medium text-[#0d6865] hover:bg-[#e9f3f0] active:bg-[#d9ebe7] hover:text-[#0a5754]">
+                          {inspectLoadingId === archive.id ? <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" /> : <FileJson className="h-3.5 w-3.5" />} Inspect
                         </Button>
-                        <Button type="button" variant="outline" size="sm" onClick={() => startEdit(archive)} className="rounded-full border-white/15 bg-transparent font-mono text-xs text-[#e9f4ef] hover:bg-white/10 hover:text-white">
-                          <FilePenLine className="h-3.5 w-3.5" /> edit
+                        <Button type="button" variant="outline" size="sm" onClick={() => startEdit(archive)} className="rounded-full border-[#cbd8d4] bg-transparent text-xs font-medium text-[#172422] hover:bg-[#eef4f1] active:bg-[#dfe9e6] hover:text-[#172422]">
+                          <FilePenLine className="h-3.5 w-3.5" /> Edit
                         </Button>
-                        <Button type="button" variant="ghost" size="sm" onClick={() => deleteArchive(archive.id)} disabled={deletingId === archive.id} className="rounded-full font-mono text-xs text-[#ff9c8e] hover:bg-[#ff8b7a]/10 hover:text-[#ffb0a6]">
-                          {deletingId === archive.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />} delete
+                        <Button type="button" variant="ghost" size="sm" onClick={() => deleteArchive(archive.id)} disabled={deletingId === archive.id} className="rounded-full text-xs font-medium text-[#b42318] hover:bg-[#fff1ef] active:bg-[#f8dcd8] hover:text-[#8f1d14]">
+                          {deletingId === archive.id ? <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" /> : <Trash2 className="h-3.5 w-3.5" />} Delete
                         </Button>
                       </div>
                     </div>
                     {inspectedArchive?.id === archive.id && (
-                      <div className="mx-4 mb-4 ml-5 overflow-hidden rounded-xl border border-[#79f2c0]/20 bg-black/28">
-                        <div className="flex items-center justify-between border-b border-white/10 px-3 py-2 font-mono text-[11px] uppercase tracking-[0.16em] text-[#8aa9a2]">
-                          <span>{backendStatus === 'local' ? 'READ local archive frame' : `GET /api/archives/${archive.id}`}</span>
-                          <span className="text-[#79f2c0]">detail contract</span>
+                      <div className="mx-4 mb-4 ml-5 overflow-hidden rounded-xl border border-[#23423c] bg-[#07110f]">
+                        <div className="flex items-center justify-between border-b border-white/10 px-3 py-2 font-mono text-[11px] uppercase tracking-[0.16em] text-[#78958e]">
+                          <span>{backendStatus === 'local' ? 'READ local record' : `GET /api/archives/${archive.id}`}</span>
+                          <span className="text-[#7ee0b4]">record detail</span>
                         </div>
                         <pre className="max-h-64 overflow-auto whitespace-pre-wrap px-3 py-3 font-mono text-[11px] leading-5 text-[#a6e8ca]">{JSON.stringify(inspectedArchive.payload, null, 2)}</pre>
                       </div>
@@ -678,16 +673,16 @@ function App() {
               })}
             </div>
 
-            <div className="border-t border-white/10 px-5 py-3 font-mono text-[11px] leading-5 text-[#78958e]">
-              <span className="text-[#8aa9a2]">{backendStatus === 'local' ? 'local storage contract → ' : 'GET /health → '}</span>
-              <span className="text-[#a6e8ca]">{healthInfo ? JSON.stringify({ status: healthInfo.status, service: healthInfo.service, demo: healthInfo.demo }) : '{"status":"checking"}'}</span>
+            <div className="border-t border-[#d7e2de] px-5 py-3 font-mono text-[11px] leading-5 text-[#687d75]">
+              <span className="text-[#61766f]">{backendStatus === 'local' ? 'local storage contract → ' : 'GET /health → '}</span>
+              <span className="text-[#526760]">{healthInfo ? JSON.stringify({ status: healthInfo.status, service: healthInfo.service, demo: healthInfo.demo }) : '{"status":"checking"}'}</span>
             </div>
-            <div className="flex flex-col gap-2 border-t border-white/10 px-5 py-4 font-mono text-[11px] text-[#78958e] sm:flex-row sm:items-center sm:justify-between">
-              <span className="flex items-center gap-2"><RadioTower className="h-3.5 w-3.5 text-[#79f2c0]" />{backendStatus === 'local' ? 'explicit browser-local fallback' : ARCHIVE_DEMO ? 'explicit demo archive API' : 'archive API'} · full CRUD visible in the interface</span>
-              <span className="flex items-center gap-2"><ShieldCheck className="h-3.5 w-3.5 text-[#f4b95f]" />validated numeric payload · battery constrained 0-100</span>
+            <div className="flex flex-col gap-2 border-t border-[#d7e2de] px-5 py-4 font-mono text-[11px] text-[#687d75] sm:flex-row sm:items-center sm:justify-between">
+              <span className="flex items-center gap-2"><RadioTower className="h-3.5 w-3.5 text-[#237655]" />{backendStatus === 'local' ? 'explicit browser-local fallback' : ARCHIVE_DEMO ? 'explicit demo archive API' : 'archive API'} · full CRUD visible in the interface</span>
+              <span className="flex items-center gap-2"><ShieldCheck className="h-3.5 w-3.5 text-[#9a5b13]" />validated numeric payload · battery constrained 0-100</span>
             </div>
             {createdArchives.length > 0 && (
-              <div className="border-t border-white/10 px-5 py-3 font-mono text-[11px] text-[#79f2c0]">
+              <div className="border-t border-[#d7e2de] px-5 py-3 font-mono text-[11px] text-[#237655]">
                 created this session: {createdArchives.join(' · ')}
               </div>
             )}
