@@ -464,18 +464,18 @@ function App() {
 
           <div className="grid grid-cols-3 overflow-hidden rounded-2xl border border-[#d7e2de] bg-white font-mono text-center shadow-sm">
             <div className="border-r border-[#d7e2de] px-4 py-3">
-              <div className="font-mono text-[11px] text-[#687d75]">API</div>
+              <div className="font-mono text-[11px] text-[#52665f]">API</div>
               <div className={`mt-1 flex items-center justify-center gap-1.5 text-sm ${backendStatus === 'online' ? 'text-[#237655]' : backendStatus === 'offline' ? 'text-[#b42318]' : 'text-[#9a5b13]'}`}>
                 <span className={`h-2 w-2 rounded-full ${backendStatus === 'online' ? 'bg-[#237655]' : backendStatus === 'offline' ? 'bg-[#b42318]' : 'bg-[#9a5b13]'}`} />
                 {backendStatus}
               </div>
             </div>
             <div className="border-r border-[#d7e2de] px-4 py-3">
-              <div className="font-mono text-[11px] text-[#687d75]">Latency</div>
+              <div className="font-mono text-[11px] text-[#52665f]">Latency</div>
               <div className="mt-1 text-sm text-[#172422]">{latencyMs === null ? '—' : `${latencyMs}ms`}</div>
             </div>
             <div className="px-4 py-3">
-              <div className="font-mono text-[11px] text-[#687d75]">Records</div>
+              <div className="font-mono text-[11px] text-[#52665f]">Records</div>
               <div className="mt-1 text-sm text-[#172422]">{stats.total}</div>
             </div>
           </div>
@@ -637,7 +637,7 @@ function App() {
                         <div className="font-mono text-3xl font-semibold tracking-[-0.04em] text-[#0d6865]">
                           {archive.number}<span className="ml-1 text-sm font-normal text-[#61766f]">{archive.metadata?.unit ?? ''}</span>
                         </div>
-                        <div className="mt-1 font-mono text-[11px] uppercase tracking-[0.16em] text-[#687d75]">{timeAgo(archive.created_at)}</div>
+                        <div className="mt-1 font-mono text-[11px] uppercase tracking-[0.16em] text-[#52665f]">{timeAgo(archive.created_at)}</div>
                       </div>
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
@@ -645,7 +645,7 @@ function App() {
                           <span className="rounded-full border border-[#d7e2de] px-2.5 py-1 font-mono text-xs text-[#526760]">{archive.metadata?.location ?? 'unknown-location'}</span>
                           <span className="rounded-full border border-[#d7e2de] px-2.5 py-1 font-mono text-xs text-[#526760]">{archive.metadata?.source ?? 'unknown-source'}</span>
                         </div>
-                        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-[11px] text-[#687d75]">
+                        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-[11px] text-[#52665f]">
                           <span>{archive.id}</span>
                           <span className="flex items-center gap-1.5"><BatteryMedium className={`h-3.5 w-3.5 ${lowBattery ? 'text-[#ff9c8e]' : 'text-[#9a5b13]'}`} />{battery ?? '—'}%</span>
                           {archive.metadata?.calibrated && <span className="flex items-center gap-1.5 text-[#237655]"><CheckCircle2 className="h-3.5 w-3.5" />Calibrated</span>}
@@ -678,11 +678,11 @@ function App() {
               })}
             </div>
 
-            <div className="border-t border-[#d7e2de] px-5 py-3 font-mono text-[11px] leading-5 text-[#687d75]">
+            <div className="border-t border-[#d7e2de] px-5 py-3 font-mono text-[11px] leading-5 text-[#52665f]">
               <span className="text-[#61766f]">{backendStatus === 'local' ? 'local storage contract → ' : 'GET /health → '}</span>
               <span className="text-[#526760]">{healthInfo ? JSON.stringify({ status: healthInfo.status, service: healthInfo.service, demo: healthInfo.demo }) : '{"status":"checking"}'}</span>
             </div>
-            <div className="flex flex-col gap-2 border-t border-[#d7e2de] px-5 py-4 font-mono text-[11px] text-[#687d75] sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-2 border-t border-[#d7e2de] px-5 py-4 font-mono text-[11px] text-[#52665f] sm:flex-row sm:items-center sm:justify-between">
               <span className="flex items-center gap-2"><RadioTower className="h-3.5 w-3.5 text-[#237655]" />{backendStatus === 'local' ? 'explicit browser-local fallback' : ARCHIVE_DEMO ? 'explicit demo archive API' : 'archive API'} · full CRUD visible in the interface</span>
               <span className="flex items-center gap-2"><ShieldCheck className="h-3.5 w-3.5 text-[#9a5b13]" />validated numeric payload · battery constrained 0-100</span>
             </div>
