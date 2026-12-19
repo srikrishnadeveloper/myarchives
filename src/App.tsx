@@ -165,6 +165,7 @@ function App() {
   const [latencyMs, setLatencyMs] = useState<number | null>(null)
   const [lastSync, setLastSync] = useState<Date | null>(null)
   const [healthInfo, setHealthInfo] = useState<HealthInfo | null>(STATIC_BROWSER_LOCAL ? { status: 'browser-local static demo', service: 'localStorage telemetry store', demo: true } : null)
+  const [feedDegraded, setFeedDegraded] = useState(false)
   const [inspectedArchive, setInspectedArchive] = useState<ArchiveInspection | null>(null)
   const [inspectLoadingId, setInspectLoadingId] = useState<string | null>(null)
   const { toast } = useToast()
@@ -227,6 +228,10 @@ function App() {
       if (!response.ok) throw new Error(`Archive feed returned ${response.status}`)
       const data = await response.json()
       setArchiveFeed(Array.isArray(data.data) ? data.data.slice(0, 8) : [])
+      // Honest degraded-state surfacing: when upstream storage is unreachable
+      // the API serves demo data with demo:true + degraded:true — the interface
+      // must say exactly that, not imply a healthy live feed.
+      setFeedDegraded(data.degraded === true && data.demo === true)
       setLatencyMs(Math.round(performance.now() - started))
       setLastSync(new Date())
     } catch (error) {
@@ -447,13 +452,13 @@ function App() {
           <div>
             <div className="mb-2 flex flex-wrap items-center gap-2 text-[12px] font-medium text-[#526760]">
               <span className="rounded-full border border-[#b8d5cf] bg-[#e9f3f0] px-3 py-1 text-[#0d6865]">MyArchives</span>
-              <span className="rounded-full border border-[#d7e2de] bg-white px-3 py-1">Full CRUD · {backendStatus === 'local' ? 'browser-local demo store' : 'real API'}</span>
+              <span className="rounded-full border border-[#d7e2de] bg-white px-3 py-1">Full CRUD · {backendStatus === 'local' ? 'browser-local demo store' : feedDegraded ? 'live API · degraded demo data' : 'real API'}</span>
             </div>
             <h1 className="max-w-3xl text-3xl font-semibold tracking-[-0.035em] text-[#172422] sm:text-4xl lg:text-[42px] lg:leading-[1.05]">
               Telemetry archive
             </h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-[#526760]">
-              {backendStatus === 'local' ? 'Create, inspect, edit and delete telemetry records in a browser-local demo store — writes stay in this browser and the storage contract remains visible.' : 'Create, inspect, edit and delete telemetry records against a live Express API — the interface exposes the exact request contract.'}
+              {backendStatus === 'local' ? 'Create, inspect, edit and delete telemetry records in a browser-local demo store — writes stay in this browser and the storage contract remains visible.' : feedDegraded ? 'Upstream archive storage is unreachable — the API is honestly serving its labeled demo dataset (degraded mode). Reads show demo data; the exact contract stays visible.' : 'Create, inspect, edit and delete telemetry records against a live Express API — the interface exposes the exact request contract.'}
             </p>
           </div>
 
