@@ -183,6 +183,7 @@ function App() {
   const updatedValue = watch('updated')
   const watchedValues = watch()
   const editing = Boolean(editingArchiveId)
+  const degradedReadOnly = feedDegraded && backendStatus !== 'local'
 
   const payload = useMemo(() => ({
     number: Number(watchedValues.number),
@@ -286,6 +287,10 @@ function App() {
   }, [])
 
   const deleteArchive = async (id: string) => {
+    if (degradedReadOnly) {
+      toast({ title: 'Read-only degraded archive', description: 'Writes fail closed because production storage is unavailable.', variant: 'destructive', duration: 5000 })
+      return
+    }
     setDeletingId(id)
     try {
       if (backendStatus === 'local') {
@@ -341,6 +346,10 @@ function App() {
   }
 
   const startEdit = (archive: ArchiveRecord) => {
+    if (degradedReadOnly) {
+      toast({ title: 'Read-only degraded archive', description: 'Inspecting remains available, but editing is disabled until production storage recovers.', duration: 5000 })
+      return
+    }
     setEditingArchiveId(archive.id)
     reset({
       number: archive.number,
@@ -360,6 +369,10 @@ function App() {
   }
 
   const submitArchiveData = async (data: ArchiveFormData) => {
+    if (degradedReadOnly) {
+      toast({ title: 'Read-only degraded archive', description: 'This telemetry was not written: production storage is unavailable and the API fails closed.', variant: 'destructive', duration: 7000 })
+      return
+    }
     setIsLoading(true)
     try {
       const isEditing = Boolean(editingArchiveId)
@@ -452,13 +465,13 @@ function App() {
           <div>
             <div className="mb-2 flex flex-wrap items-center gap-2 text-[12px] font-medium text-[#526760]">
               <span className="rounded-full border border-[#b8d5cf] bg-[#e9f3f0] px-3 py-1 text-[#0d6865]">MyArchives</span>
-              <span className="rounded-full border border-[#d7e2de] bg-white px-3 py-1">Full CRUD · {backendStatus === 'local' ? 'browser-local demo store' : feedDegraded ? 'live API · degraded demo data' : 'real API'}</span>
+              <span className="rounded-full border border-[#d7e2de] bg-white px-3 py-1">{backendStatus === 'local' ? 'Full CRUD · browser-local demo store' : feedDegraded ? 'Read-only · degraded demo data' : 'Full CRUD · real API'}</span>
             </div>
             <h1 className="max-w-3xl text-3xl font-semibold tracking-[-0.035em] text-[#172422] sm:text-4xl lg:text-[42px] lg:leading-[1.05]">
               Telemetry archive
             </h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-[#526760]">
-              {backendStatus === 'local' ? 'Create, inspect, edit and delete telemetry records in a browser-local demo store — writes stay in this browser and the storage contract remains visible.' : feedDegraded ? 'Upstream archive storage is unreachable — the API is honestly serving its labeled demo dataset (degraded mode). Reads show demo data; the exact contract stays visible.' : 'Create, inspect, edit and delete telemetry records against a live Express API — the interface exposes the exact request contract.'}
+              {backendStatus === 'local' ? 'Create, inspect, edit and delete telemetry records in a browser-local demo store — writes stay in this browser and the storage contract remains visible.' : feedDegraded ? 'Upstream archive storage is unreachable — the API is serving its labeled demo dataset. Inspection stays available; create, update and delete fail closed rather than pretending temporary writes are persistent.' : 'Create, inspect, edit and delete telemetry records against a live Express API — the interface exposes the exact request contract.'}
             </p>
           </div>
 
@@ -566,14 +579,20 @@ function App() {
                   </label>
                 </div>
 
+                {degradedReadOnly && (
+                  <div className="rounded-2xl border border-[#e7c98f] bg-[#fff8eb] px-3 py-2 text-sm leading-5 text-[#76500f]">
+                    Read-only degraded mode: writes are disabled because production archive storage is unavailable. The API returns 502 rather than accepting telemetry into non-persistent memory.
+                  </div>
+                )}
+
                 <div className="flex flex-col gap-3 sm:flex-row">
                   <Button
                     type="submit"
-                    disabled={isLoading || backendStatus === 'offline' || backendStatus === 'checking'}
-                    className="h-12 flex-1 rounded-2xl bg-[#0d6865] text-sm font-semibold text-white shadow-sm transition hover:bg-[#0a5754] active:bg-[#084845] focus-visible:ring-[#0d6865]/35"
+                    disabled={isLoading || degradedReadOnly || backendStatus === 'offline' || backendStatus === 'checking'}
+                    className="h-12 flex-1 rounded-2xl bg-[#0d6865] text-sm font-semibold text-white shadow-sm transition hover:bg-[#0a5754] active:bg-[#084845] focus-visible:ring-[#0d6865]/35 disabled:cursor-not-allowed disabled:opacity-55"
                   >
                     {isLoading ? <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" /> : editing ? <FilePenLine className="h-4 w-4" /> : <Send className="h-4 w-4" />}
-                    {isLoading ? 'Saving' : editing ? 'Update reading' : 'Save reading'}
+                    {isLoading ? 'Saving' : degradedReadOnly ? 'Writes unavailable' : editing ? 'Update reading' : 'Save reading'}
                   </Button>
                   {editing ? (
                     <Button type="button" variant="outline" onClick={cancelEdit} disabled={isLoading} className="h-12 rounded-2xl border-[#cbd8d4] bg-transparent text-[#172422] hover:bg-[#eef4f1] active:bg-[#dfe9e6] hover:text-[#172422]">
@@ -595,7 +614,7 @@ function App() {
               </div>
               <pre className="max-h-[330px] overflow-auto whitespace-pre-wrap px-5 py-4 font-mono text-[12px] leading-6 text-[#a6e8ca]">{payloadText}</pre>
               <div className="border-t border-white/10 px-5 py-3 font-mono text-[11px] text-[#78958e]">
-                {backendStatus === 'local' ? `${editing ? 'UPDATE' : 'STORE'} localStorage://${LOCAL_ARCHIVES_KEY}${editing ? `/${editingArchiveId}` : ''}` : `${editing ? 'PUT' : 'POST'} ${(API_BASE_URL || window.location.origin)}/api/archives${editing ? `/${editingArchiveId}` : ''}`}
+                {backendStatus === 'local' ? `${editing ? 'UPDATE' : 'STORE'} localStorage://${LOCAL_ARCHIVES_KEY}${editing ? `/${editingArchiveId}` : ''}` : feedDegraded ? 'READ-ONLY degraded mode · POST/PUT/DELETE fail closed with 502' : `${editing ? 'PUT' : 'POST'} ${(API_BASE_URL || window.location.origin)}/api/archives${editing ? `/${editingArchiveId}` : ''}`}
               </div>
             </section>
           </div>
@@ -656,10 +675,10 @@ function App() {
                         <Button type="button" variant="outline" size="sm" onClick={() => inspectArchive(archive)} disabled={inspectLoadingId === archive.id} className="rounded-full border-[#b8d5cf] bg-white text-xs font-medium text-[#0d6865] hover:bg-[#e9f3f0] active:bg-[#d9ebe7] hover:text-[#0a5754]">
                           {inspectLoadingId === archive.id ? <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" /> : <FileJson className="h-3.5 w-3.5" />} Inspect
                         </Button>
-                        <Button type="button" variant="outline" size="sm" onClick={() => startEdit(archive)} className="rounded-full border-[#cbd8d4] bg-transparent text-xs font-medium text-[#172422] hover:bg-[#eef4f1] active:bg-[#dfe9e6] hover:text-[#172422]">
+                        <Button type="button" variant="outline" size="sm" onClick={() => startEdit(archive)} disabled={degradedReadOnly} className="rounded-full border-[#cbd8d4] bg-transparent text-xs font-medium text-[#172422] hover:bg-[#eef4f1] active:bg-[#dfe9e6] hover:text-[#172422] disabled:cursor-not-allowed disabled:opacity-45">
                           <FilePenLine className="h-3.5 w-3.5" /> Edit
                         </Button>
-                        <Button type="button" variant="ghost" size="sm" onClick={() => deleteArchive(archive.id)} disabled={deletingId === archive.id} className="rounded-full text-xs font-medium text-[#b42318] hover:bg-[#fff1ef] active:bg-[#f8dcd8] hover:text-[#8f1d14]">
+                        <Button type="button" variant="ghost" size="sm" onClick={() => deleteArchive(archive.id)} disabled={degradedReadOnly || deletingId === archive.id} className="rounded-full text-xs font-medium text-[#b42318] hover:bg-[#fff1ef] active:bg-[#f8dcd8] hover:text-[#8f1d14] disabled:cursor-not-allowed disabled:opacity-45">
                           {deletingId === archive.id ? <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" /> : <Trash2 className="h-3.5 w-3.5" />} Delete
                         </Button>
                       </div>
@@ -683,7 +702,7 @@ function App() {
               <span className="text-[#526760]">{healthInfo ? JSON.stringify({ status: healthInfo.status, service: healthInfo.service, demo: healthInfo.demo }) : '{"status":"checking"}'}</span>
             </div>
             <div className="flex flex-col gap-2 border-t border-[#d7e2de] px-5 py-4 font-mono text-[11px] text-[#52665f] sm:flex-row sm:items-center sm:justify-between">
-              <span className="flex items-center gap-2"><RadioTower className="h-3.5 w-3.5 text-[#237655]" />{backendStatus === 'local' ? 'explicit browser-local fallback' : ARCHIVE_DEMO ? 'explicit demo archive API' : 'archive API'} · full CRUD visible in the interface</span>
+              <span className="flex items-center gap-2"><RadioTower className="h-3.5 w-3.5 text-[#237655]" />{backendStatus === 'local' ? 'explicit browser-local fallback · full CRUD visible in the interface' : feedDegraded ? 'degraded archive API · read-only inspection; writes fail closed' : ARCHIVE_DEMO ? 'explicit demo archive API · full CRUD visible in the interface' : 'archive API · full CRUD visible in the interface'}</span>
               <span className="flex items-center gap-2"><ShieldCheck className="h-3.5 w-3.5 text-[#9a5b13]" />validated numeric payload · battery constrained 0-100</span>
             </div>
             {createdArchives.length > 0 && (

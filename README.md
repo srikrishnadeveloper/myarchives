@@ -34,11 +34,14 @@ VITE_API_BASE_URL=same-origin VITE_ARCHIVE_DEMO=true npm run build
 
 Static hosting fallback: when the API cannot be reached — or the build is made with `VITE_API_BASE_URL=local-only` — the interface explicitly switches into a browser-local telemetry store. The fallback keeps create, inspect, edit and delete usable for review while labeling the storage boundary as localStorage rather than pretending the Express API is online. Builds served on `.vercel.app` use this static browser-local mode automatically.
 
+Transport-degraded API mode is different from browser-local fallback: when the Express API is reachable but production archive storage is not, list/detail reads may be labeled `demo:true` + `degraded:true`. The interface then becomes explicitly read-only. Inspection remains available for the exact fallback records, while create/update/delete controls are disabled because the backend correctly fails writes closed instead of accepting non-persistent telemetry.
+
 ## Features
 
 - Required numeric measurement validation
 - Source, location, unit, device and battery metadata
 - Backend health monitoring with latency and explicit demo/static-boundary visibility
+- Transport-degraded read-only mode with inspectable fallback evidence and fail-closed writes
 - Browser-local static fallback preserving create, inspect, edit and delete workflows when no API is reachable
 - Live `GET /api/archives` ledger with calibrated/battery statistics
 - Create, inspect, edit/update and delete archive records through the real API
