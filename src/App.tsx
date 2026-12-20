@@ -527,12 +527,12 @@ function App() {
                       aria-describedby={degradedControlDescription}
                       className={`${inputClass} text-xl font-semibold text-[#0d6865] ${errors.number ? 'border-[#ff8b7a]' : ''}`}
                     />
-                    {errors.number && <p className="text-xs text-[#b42318]">{errors.number.message}</p>}
+                    {errors.number && <p role="alert" className="text-xs text-[#b42318]">{errors.number.message}</p>}
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="unit" className={labelClass}>Unit</Label>
                     <Input id="unit" placeholder="celsius" {...register('unit', { required: 'Unit is required' })} readOnly={degradedReadOnly} aria-describedby={degradedControlDescription} className={`${inputClass} ${errors.unit ? 'border-[#ff8b7a]' : ''}`} />
-                    {errors.unit && <p className="text-xs text-[#b42318]">{errors.unit.message}</p>}
+                    {errors.unit && <p role="alert" className="text-xs text-[#b42318]">{errors.unit.message}</p>}
                   </div>
                 </div>
 
@@ -540,12 +540,12 @@ function App() {
                   <div className="space-y-2">
                     <Label htmlFor="source" className={labelClass}>Source</Label>
                     <Input id="source" placeholder="temperature_sensor" {...register('source', { required: 'Source is required' })} readOnly={degradedReadOnly} aria-describedby={degradedControlDescription} className={`${inputClass} ${errors.source ? 'border-[#ff8b7a]' : ''}`} />
-                    {errors.source && <p className="text-xs text-[#b42318]">{errors.source.message}</p>}
+                    {errors.source && <p role="alert" className="text-xs text-[#b42318]">{errors.source.message}</p>}
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="location" className={labelClass}>Location</Label>
                     <Input id="location" placeholder="server_room" {...register('location', { required: 'Location is required' })} readOnly={degradedReadOnly} aria-describedby={degradedControlDescription} className={`${inputClass} ${errors.location ? 'border-[#ff8b7a]' : ''}`} />
-                    {errors.location && <p className="text-xs text-[#b42318]">{errors.location.message}</p>}
+                    {errors.location && <p role="alert" className="text-xs text-[#b42318]">{errors.location.message}</p>}
                   </div>
                 </div>
 
