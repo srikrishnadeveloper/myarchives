@@ -576,11 +576,11 @@ function App() {
 
                 <div className="grid grid-cols-2 gap-3">
                   <label htmlFor="calibrated" className={`flex ${degradedReadOnly ? 'cursor-not-allowed' : 'cursor-pointer'} items-center gap-3 rounded-2xl border border-[#d7e2de] bg-[#f7faf9] px-3 py-3`}>
-                    <Checkbox id="calibrated" checked={calibratedValue} onCheckedChange={checked => setValue('calibrated', !!checked)} disabled={degradedReadOnly} aria-describedby={degradedControlDescription} className="border-[#79f2c0]/50 data-[state=checked]:border-[#79f2c0] data-[state=checked]:bg-[#237655] data-[state=checked]:text-[#0c1519]" />
+                    <Checkbox id="calibrated" aria-label="Calibrated" checked={calibratedValue} onCheckedChange={checked => setValue('calibrated', !!checked)} disabled={degradedReadOnly} aria-describedby={degradedControlDescription} className="border-[#79f2c0]/50 data-[state=checked]:border-[#79f2c0] data-[state=checked]:bg-[#237655] data-[state=checked]:text-[#0c1519]" />
                     <span className="text-sm font-medium text-[#445a53]">Calibrated</span>
                   </label>
                   <label htmlFor="updated" className={`flex ${degradedReadOnly ? 'cursor-not-allowed' : 'cursor-pointer'} items-center gap-3 rounded-2xl border border-[#d7e2de] bg-[#f7faf9] px-3 py-3`}>
-                    <Checkbox id="updated" checked={updatedValue} onCheckedChange={checked => setValue('updated', !!checked)} disabled={degradedReadOnly} aria-describedby={degradedControlDescription} className="border-[#f4b95f]/50 data-[state=checked]:border-[#f4b95f] data-[state=checked]:bg-[#9a5b13] data-[state=checked]:text-[#0c1519]" />
+                    <Checkbox id="updated" aria-label="Updated" checked={updatedValue} onCheckedChange={checked => setValue('updated', !!checked)} disabled={degradedReadOnly} aria-describedby={degradedControlDescription} className="border-[#f4b95f]/50 data-[state=checked]:border-[#f4b95f] data-[state=checked]:bg-[#9a5b13] data-[state=checked]:text-[#0c1519]" />
                     <span className="text-sm font-medium text-[#445a53]">Updated</span>
                   </label>
                 </div>
