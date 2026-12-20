@@ -69,7 +69,7 @@ const API_BASE_URL = configuredApiBaseUrl === 'same-origin' || configuredApiBase
   ? ''
   : (configuredApiBaseUrl ?? 'https://myarchives-backend.onrender.com').replace(/\/$/, '')
 const ARCHIVE_DEMO = import.meta.env.VITE_ARCHIVE_DEMO === 'true'
-const STATIC_BROWSER_LOCAL = configuredApiBaseUrl === 'local-only' || (!configuredApiBaseUrl && typeof window !== 'undefined' && window.location.hostname.endsWith('.vercel.app'))
+const STATIC_BROWSER_LOCAL = configuredApiBaseUrl === 'local-only' || (!configuredApiBaseUrl && typeof window !== 'undefined' && (window.location.hostname.endsWith('.vercel.app') || window.location.hostname.endsWith('.appwrite.network')))
 const LOCAL_ARCHIVES_KEY = 'myarchives.local-demo-archives.v1'
 
 type BackendStatus = 'checking' | 'online' | 'offline' | 'local'
