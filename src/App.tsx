@@ -456,6 +456,8 @@ function App() {
 
   const inputClass = 'h-11 border-[#cbd8d4] bg-white font-mono text-sm text-[#172422] placeholder:text-[#8a9b96] shadow-sm focus-visible:ring-[#0d6865]/35 focus-visible:ring-offset-0'
   const labelClass = 'text-[12px] font-medium text-[#526760]'
+  const degradedControlDescription = degradedReadOnly ? 'degraded-read-only-notice' : undefined
+  const submitDisabled = isLoading || degradedReadOnly || backendStatus === 'offline' || backendStatus === 'checking'
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-[#f4f7f5] text-[#172422]">
@@ -521,13 +523,15 @@ function App() {
                         min: { value: 0, message: 'Number must be positive' },
                         valueAsNumber: true,
                       })}
+                      readOnly={degradedReadOnly}
+                      aria-describedby={degradedControlDescription}
                       className={`${inputClass} text-xl font-semibold text-[#0d6865] ${errors.number ? 'border-[#ff8b7a]' : ''}`}
                     />
                     {errors.number && <p className="text-xs text-[#b42318]">{errors.number.message}</p>}
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="unit" className={labelClass}>Unit</Label>
-                    <Input id="unit" placeholder="celsius" {...register('unit', { required: 'Unit is required' })} className={`${inputClass} ${errors.unit ? 'border-[#ff8b7a]' : ''}`} />
+                    <Input id="unit" placeholder="celsius" {...register('unit', { required: 'Unit is required' })} readOnly={degradedReadOnly} aria-describedby={degradedControlDescription} className={`${inputClass} ${errors.unit ? 'border-[#ff8b7a]' : ''}`} />
                     {errors.unit && <p className="text-xs text-[#b42318]">{errors.unit.message}</p>}
                   </div>
                 </div>
@@ -535,12 +539,12 @@ function App() {
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="space-y-2">
                     <Label htmlFor="source" className={labelClass}>Source</Label>
-                    <Input id="source" placeholder="temperature_sensor" {...register('source', { required: 'Source is required' })} className={`${inputClass} ${errors.source ? 'border-[#ff8b7a]' : ''}`} />
+                    <Input id="source" placeholder="temperature_sensor" {...register('source', { required: 'Source is required' })} readOnly={degradedReadOnly} aria-describedby={degradedControlDescription} className={`${inputClass} ${errors.source ? 'border-[#ff8b7a]' : ''}`} />
                     {errors.source && <p className="text-xs text-[#b42318]">{errors.source.message}</p>}
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="location" className={labelClass}>Location</Label>
-                    <Input id="location" placeholder="server_room" {...register('location', { required: 'Location is required' })} className={`${inputClass} ${errors.location ? 'border-[#ff8b7a]' : ''}`} />
+                    <Input id="location" placeholder="server_room" {...register('location', { required: 'Location is required' })} readOnly={degradedReadOnly} aria-describedby={degradedControlDescription} className={`${inputClass} ${errors.location ? 'border-[#ff8b7a]' : ''}`} />
                     {errors.location && <p className="text-xs text-[#b42318]">{errors.location.message}</p>}
                   </div>
                 </div>
@@ -548,7 +552,7 @@ function App() {
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-2">
                     <Label htmlFor="device_id" className={labelClass}>Device ID</Label>
-                    <Input id="device_id" placeholder="temp_001" {...register('device_id', { required: 'Device ID is required' })} className={`${inputClass} ${errors.device_id ? 'border-[#ff8b7a]' : ''}`} />
+                    <Input id="device_id" placeholder="temp_001" {...register('device_id', { required: 'Device ID is required' })} readOnly={degradedReadOnly} aria-describedby={degradedControlDescription} className={`${inputClass} ${errors.device_id ? 'border-[#ff8b7a]' : ''}`} />
                     {errors.device_id && <p className="text-xs text-[#b42318]">{errors.device_id.message}</p>}
                   </div>
                   <div className="space-y-2">
@@ -562,6 +566,8 @@ function App() {
                         max: { value: 100, message: 'Battery must be 100 or lower' },
                         valueAsNumber: true,
                       })}
+                      readOnly={degradedReadOnly}
+                      aria-describedby={degradedControlDescription}
                       className={`${inputClass} ${errors.battery_level ? 'border-[#ff8b7a]' : ''}`}
                     />
                     {errors.battery_level && <p className="text-xs text-[#b42318]">{errors.battery_level.message}</p>}
@@ -569,31 +575,33 @@ function App() {
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
-                  <label htmlFor="calibrated" className="flex cursor-pointer items-center gap-3 rounded-2xl border border-[#d7e2de] bg-[#f7faf9] px-3 py-3">
-                    <Checkbox id="calibrated" checked={calibratedValue} onCheckedChange={checked => setValue('calibrated', !!checked)} className="border-[#79f2c0]/50 data-[state=checked]:border-[#79f2c0] data-[state=checked]:bg-[#237655] data-[state=checked]:text-[#0c1519]" />
+                  <label htmlFor="calibrated" className={`flex ${degradedReadOnly ? 'cursor-not-allowed' : 'cursor-pointer'} items-center gap-3 rounded-2xl border border-[#d7e2de] bg-[#f7faf9] px-3 py-3`}>
+                    <Checkbox id="calibrated" checked={calibratedValue} onCheckedChange={checked => setValue('calibrated', !!checked)} disabled={degradedReadOnly} aria-describedby={degradedControlDescription} className="border-[#79f2c0]/50 data-[state=checked]:border-[#79f2c0] data-[state=checked]:bg-[#237655] data-[state=checked]:text-[#0c1519]" />
                     <span className="text-sm font-medium text-[#445a53]">Calibrated</span>
                   </label>
-                  <label htmlFor="updated" className="flex cursor-pointer items-center gap-3 rounded-2xl border border-[#d7e2de] bg-[#f7faf9] px-3 py-3">
-                    <Checkbox id="updated" checked={updatedValue} onCheckedChange={checked => setValue('updated', !!checked)} className="border-[#f4b95f]/50 data-[state=checked]:border-[#f4b95f] data-[state=checked]:bg-[#9a5b13] data-[state=checked]:text-[#0c1519]" />
+                  <label htmlFor="updated" className={`flex ${degradedReadOnly ? 'cursor-not-allowed' : 'cursor-pointer'} items-center gap-3 rounded-2xl border border-[#d7e2de] bg-[#f7faf9] px-3 py-3`}>
+                    <Checkbox id="updated" checked={updatedValue} onCheckedChange={checked => setValue('updated', !!checked)} disabled={degradedReadOnly} aria-describedby={degradedControlDescription} className="border-[#f4b95f]/50 data-[state=checked]:border-[#f4b95f] data-[state=checked]:bg-[#9a5b13] data-[state=checked]:text-[#0c1519]" />
                     <span className="text-sm font-medium text-[#445a53]">Updated</span>
                   </label>
                 </div>
 
                 {degradedReadOnly && (
-                  <div className="rounded-2xl border border-[#e7c98f] bg-[#fff8eb] px-3 py-2 text-sm leading-5 text-[#76500f]">
+                  <div id="degraded-read-only-notice" className="rounded-2xl border border-[#e7c98f] bg-[#fff8eb] px-3 py-2 text-sm leading-5 text-[#76500f]">
                     Read-only degraded mode: writes are disabled because production archive storage is unavailable. The API returns 502 rather than accepting telemetry into non-persistent memory.
                   </div>
                 )}
 
                 <div className="flex flex-col gap-3 sm:flex-row">
-                  <Button
-                    type="submit"
-                    disabled={isLoading || degradedReadOnly || backendStatus === 'offline' || backendStatus === 'checking'}
-                    className="h-12 flex-1 rounded-2xl bg-[#0d6865] text-sm font-semibold text-white shadow-sm transition hover:bg-[#0a5754] active:bg-[#084845] focus-visible:ring-[#0d6865]/35 disabled:cursor-not-allowed disabled:opacity-55"
-                  >
-                    {isLoading ? <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" /> : editing ? <FilePenLine className="h-4 w-4" /> : <Send className="h-4 w-4" />}
-                    {isLoading ? 'Saving' : degradedReadOnly ? 'Writes unavailable' : editing ? 'Update reading' : 'Save reading'}
-                  </Button>
+                  <span className={`flex-1 ${submitDisabled ? 'cursor-not-allowed' : ''}`}>
+                    <Button
+                      type="submit"
+                      disabled={submitDisabled}
+                      className="h-12 w-full rounded-2xl bg-[#0d6865] text-sm font-semibold text-white shadow-sm transition hover:bg-[#0a5754] active:bg-[#084845] focus-visible:ring-[#0d6865]/35 disabled:cursor-not-allowed disabled:opacity-55"
+                    >
+                      {isLoading ? <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" /> : editing ? <FilePenLine className="h-4 w-4" /> : <Send className="h-4 w-4" />}
+                      {isLoading ? 'Saving' : degradedReadOnly ? 'Writes unavailable' : editing ? 'Update reading' : 'Save reading'}
+                    </Button>
+                  </span>
                   {editing ? (
                     <Button type="button" variant="outline" onClick={cancelEdit} disabled={isLoading} className="h-12 rounded-2xl border-[#cbd8d4] bg-transparent text-[#172422] hover:bg-[#eef4f1] active:bg-[#dfe9e6] hover:text-[#172422]">
                       <X className="h-4 w-4" /> Cancel
@@ -675,12 +683,16 @@ function App() {
                         <Button type="button" variant="outline" size="sm" onClick={() => inspectArchive(archive)} disabled={inspectLoadingId === archive.id} className="rounded-full border-[#b8d5cf] bg-white text-xs font-medium text-[#0d6865] hover:bg-[#e9f3f0] active:bg-[#d9ebe7] hover:text-[#0a5754]">
                           {inspectLoadingId === archive.id ? <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" /> : <FileJson className="h-3.5 w-3.5" />} Inspect
                         </Button>
-                        <Button type="button" variant="outline" size="sm" onClick={() => startEdit(archive)} disabled={degradedReadOnly} className="rounded-full border-[#cbd8d4] bg-transparent text-xs font-medium text-[#172422] hover:bg-[#eef4f1] active:bg-[#dfe9e6] hover:text-[#172422] disabled:cursor-not-allowed disabled:opacity-45">
-                          <FilePenLine className="h-3.5 w-3.5" /> Edit
-                        </Button>
-                        <Button type="button" variant="ghost" size="sm" onClick={() => deleteArchive(archive.id)} disabled={degradedReadOnly || deletingId === archive.id} className="rounded-full text-xs font-medium text-[#b42318] hover:bg-[#fff1ef] active:bg-[#f8dcd8] hover:text-[#8f1d14] disabled:cursor-not-allowed disabled:opacity-45">
-                          {deletingId === archive.id ? <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" /> : <Trash2 className="h-3.5 w-3.5" />} Delete
-                        </Button>
+                        <span className={`inline-flex ${degradedReadOnly ? 'cursor-not-allowed' : ''}`}>
+                          <Button type="button" variant="outline" size="sm" onClick={() => startEdit(archive)} disabled={degradedReadOnly} className="rounded-full border-[#cbd8d4] bg-transparent text-xs font-medium text-[#172422] hover:bg-[#eef4f1] active:bg-[#dfe9e6] hover:text-[#172422] disabled:cursor-not-allowed disabled:opacity-45">
+                            <FilePenLine className="h-3.5 w-3.5" /> Edit
+                          </Button>
+                        </span>
+                        <span className={`inline-flex ${degradedReadOnly || deletingId === archive.id ? 'cursor-not-allowed' : ''}`}>
+                          <Button type="button" variant="ghost" size="sm" onClick={() => deleteArchive(archive.id)} disabled={degradedReadOnly || deletingId === archive.id} className="rounded-full text-xs font-medium text-[#b42318] hover:bg-[#fff1ef] active:bg-[#f8dcd8] hover:text-[#8f1d14] disabled:cursor-not-allowed disabled:opacity-45">
+                            {deletingId === archive.id ? <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" /> : <Trash2 className="h-3.5 w-3.5" />} Delete
+                          </Button>
+                        </span>
                       </div>
                     </div>
                     {inspectedArchive?.id === archive.id && (
