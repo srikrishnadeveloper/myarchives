@@ -25,5 +25,17 @@ for (const field of expectedFields) {
   }
 }
 
+const checkboxLabels = ['Calibrated', 'Updated']
+for (const label of checkboxLabels) {
+  const pattern = new RegExp(`<Checkbox id="${label.toLowerCase()}" aria-label="${label}"`)
+  if (!pattern.test(source)) {
+    console.error(`FAIL ${label} checkbox lacks an explicit accessible name`)
+    failed = true
+  } else {
+    console.log(`PASS ${label} checkbox has an explicit accessible name`)
+  }
+}
+
+const totalPins = expectedFields.length + checkboxLabels.length
 if (failed) process.exit(1)
-console.log(`${expectedFields.length}/${expectedFields.length} validation-announcement pins passed`)
+console.log(`${totalPins}/${totalPins} accessibility pins passed`)
