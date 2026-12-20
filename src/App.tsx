@@ -69,7 +69,7 @@ const API_BASE_URL = configuredApiBaseUrl === 'same-origin' || configuredApiBase
   ? ''
   : (configuredApiBaseUrl ?? 'https://myarchives-backend.onrender.com').replace(/\/$/, '')
 const ARCHIVE_DEMO = import.meta.env.VITE_ARCHIVE_DEMO === 'true'
-const STATIC_BROWSER_LOCAL = configuredApiBaseUrl === 'local-only' || (!configuredApiBaseUrl && typeof window !== 'undefined' && (window.location.hostname.endsWith('.vercel.app') || window.location.hostname.endsWith('.appwrite.network')))
+const STATIC_BROWSER_LOCAL = configuredApiBaseUrl === 'local-only' || (!configuredApiBaseUrl && typeof window !== 'undefined' && window.location.hostname.endsWith('.vercel.app'))
 const LOCAL_ARCHIVES_KEY = 'myarchives.local-demo-archives.v1'
 
 type BackendStatus = 'checking' | 'online' | 'offline' | 'local'
@@ -553,7 +553,7 @@ function App() {
                   <div className="space-y-2">
                     <Label htmlFor="device_id" className={labelClass}>Device ID</Label>
                     <Input id="device_id" placeholder="temp_001" {...register('device_id', { required: 'Device ID is required' })} readOnly={degradedReadOnly} aria-describedby={degradedControlDescription} className={`${inputClass} ${errors.device_id ? 'border-[#ff8b7a]' : ''}`} />
-                    {errors.device_id && <p className="text-xs text-[#b42318]">{errors.device_id.message}</p>}
+                    {errors.device_id && <p role="alert" className="text-xs text-[#b42318]">{errors.device_id.message}</p>}
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="battery_level" className={labelClass}>Battery</Label>
@@ -570,7 +570,7 @@ function App() {
                       aria-describedby={degradedControlDescription}
                       className={`${inputClass} ${errors.battery_level ? 'border-[#ff8b7a]' : ''}`}
                     />
-                    {errors.battery_level && <p className="text-xs text-[#b42318]">{errors.battery_level.message}</p>}
+                    {errors.battery_level && <p role="alert" className="text-xs text-[#b42318]">{errors.battery_level.message}</p>}
                   </div>
                 </div>
 

@@ -8,6 +8,8 @@
     "build": "vite build",
     "build:dev": "vite build --mode development",
     "lint": "eslint .",
+    "test:a11y": "node scripts/check-a11y-pins.mjs",
+    "test:topology": "node scripts/check-static-topology.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
