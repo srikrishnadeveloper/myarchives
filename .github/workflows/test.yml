@@ -23,5 +23,7 @@ jobs:
         run: npm run test:topology
       - name: Mutation latch pins
         run: npm run test:latches
+      - name: Security policy pins
+        run: npm run test:security
       - name: Production build
         run: npm run build

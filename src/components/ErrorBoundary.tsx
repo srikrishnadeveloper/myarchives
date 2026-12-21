@@ -31,17 +31,17 @@ export default class ErrorBoundary extends Component<Props, State> {
   render() {
     if (!this.state.hasError) return this.props.children
     return (
-      <div className="min-h-screen flex items-center justify-center bg-neutral-950 px-4">
-        <div className="max-w-md w-full text-center bg-neutral-900 border border-neutral-800 rounded-2xl shadow-lg p-8">
-          <h1 className="text-xl font-semibold text-neutral-100 mb-2">Something went wrong</h1>
-          <p className="text-sm text-neutral-400 mb-2">
-            The archive console hit an unexpected error. Nothing was lost — a submission in
-            flight may need to be re-checked after reloading.
+      <div className="min-h-screen flex items-center justify-center bg-[#f4f8f6] px-4">
+        <div className="max-w-md w-full text-center bg-white border border-[#d7e2de] rounded-2xl shadow-lg p-8">
+          <h1 className="text-xl font-semibold text-[#172422] mb-2">Something went wrong</h1>
+          <p className="text-sm text-[#52665f] mb-2">
+            The archive console hit an unexpected error. Reload before retrying, and
+            re-check whether any in-flight submission reached the archive.
           </p>
-          <p className="text-xs text-neutral-600 mb-6 font-mono break-all">{this.state.message}</p>
+          <p className="text-xs text-[#52665f] mb-6 font-mono break-all">{this.state.message}</p>
           <button
             onClick={this.handleReload}
-            className="px-5 py-2.5 bg-sky-600 text-white rounded-lg font-medium hover:bg-sky-700 transition-colors"
+            className="px-5 py-2.5 bg-[#0d6865] text-white rounded-lg font-medium hover:bg-[#0a5754] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d6865] focus-visible:ring-offset-2"
           >
             Reload console
           </button>

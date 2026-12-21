@@ -11,7 +11,8 @@
     "test:a11y": "node scripts/check-a11y-pins.mjs",
     "test:topology": "node scripts/check-static-topology.mjs",
     "preview": "vite preview",
-    "test:latches": "node scripts/check-mutation-latches.mjs"
+    "test:latches": "node scripts/check-mutation-latches.mjs",
+    "test:security": "node scripts/check-security-policy.mjs"
   },
   "dependencies": {
     "@fontsource/ibm-plex-mono": "^5.3.2",

@@ -469,7 +469,7 @@ function App() {
     }
   }
 
-  const inputClass = 'h-11 border-[#cbd8d4] bg-white font-mono text-sm text-[#172422] placeholder:text-[#8a9b96] shadow-sm focus-visible:ring-[#0d6865]/35 focus-visible:ring-offset-0'
+  const inputClass = 'min-w-0 h-11 border-[#cbd8d4] bg-white font-mono text-sm text-[#172422] placeholder:text-[#8a9b96] shadow-sm focus-visible:ring-[#0d6865]/35 focus-visible:ring-offset-0'
   const labelClass = 'text-[12px] font-medium text-[#526760]'
   const degradedControlDescription = degradedReadOnly ? 'degraded-read-only-notice' : undefined
   const submitDisabled = isLoading || degradedReadOnly || backendStatus === 'offline' || backendStatus === 'checking'
@@ -512,9 +512,9 @@ function App() {
         </header>
 
         <section className="mt-5 grid flex-1 gap-5 lg:grid-cols-[440px_minmax(0,1fr)]">
-          <div className="flex flex-col gap-5">
+          <div className="flex min-w-0 flex-col gap-5">
             <section className="rounded-2xl border border-[#d7e2de] bg-white shadow-[0_14px_38px_rgba(35,58,53,0.08)]">
-              <div className="flex items-center justify-between border-b border-[#d7e2de] px-5 py-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#d7e2de] px-5 py-4">
                 <div>
                   <div className="text-xs font-medium text-[#61766f]">Record composer</div>
                   <h2 className="mt-1 text-xl font-semibold tracking-[-0.02em]">{editing ? 'Edit telemetry record' : 'New telemetry record'}</h2>
@@ -525,8 +525,8 @@ function App() {
               </div>
 
               <form noValidate onSubmit={handleSubmit(submitArchiveData)} className="space-y-4 px-4 py-4 sm:space-y-5 sm:px-5 sm:py-5">
-                <div className="grid grid-cols-[1fr_118px] gap-3">
-                  <div className="space-y-2">
+                <div className="grid grid-cols-1 min-[380px]:grid-cols-[1fr_118px] gap-3">
+                  <div className="space-y-2 min-w-0">
                     <Label htmlFor="number" className={labelClass}>Reading</Label>
                     <Input
                       id="number"
@@ -544,7 +544,7 @@ function App() {
                     />
                     {errors.number && <p role="alert" className="text-xs text-[#b42318]">{errors.number.message}</p>}
                   </div>
-                  <div className="space-y-2">
+                  <div className="space-y-2 min-w-0">
                     <Label htmlFor="unit" className={labelClass}>Unit</Label>
                     <Input id="unit" placeholder="celsius" {...register('unit', { required: 'Unit is required' })} readOnly={degradedReadOnly} aria-describedby={degradedControlDescription} className={`${inputClass} ${errors.unit ? 'border-[#ff8b7a]' : ''}`} />
                     {errors.unit && <p role="alert" className="text-xs text-[#b42318]">{errors.unit.message}</p>}
@@ -635,14 +635,14 @@ function App() {
                 <span>request payload</span>
                 <span className="text-[#7ee0b4]">crc {checksum}</span>
               </div>
-              <pre className="max-h-[330px] overflow-auto whitespace-pre-wrap px-5 py-4 font-mono text-[12px] leading-6 text-[#a6e8ca]">{payloadText}</pre>
+              <pre className="max-h-[330px] overflow-auto whitespace-pre-wrap px-5 py-4 font-mono text-[12px] leading-6 text-[#a6e8ca]" tabIndex={0} aria-label="Request payload preview">{payloadText}</pre>
               <div className="border-t border-white/10 px-5 py-3 font-mono text-[11px] text-[#78958e]">
                 {backendStatus === 'local' ? `${editing ? 'UPDATE' : 'STORE'} localStorage://${LOCAL_ARCHIVES_KEY}${editing ? `/${editingArchiveId}` : ''}` : feedDegraded ? 'READ-ONLY degraded mode · POST/PUT/DELETE fail closed with 502' : `${editing ? 'PUT' : 'POST'} ${(API_BASE_URL || window.location.origin)}/api/archives${editing ? `/${editingArchiveId}` : ''}`}
               </div>
             </section>
           </div>
 
-          <section className="flex min-h-[620px] flex-col rounded-2xl border border-[#d7e2de] bg-white shadow-[0_14px_38px_rgba(35,58,53,0.08)]">
+          <section className="flex min-h-[620px] min-w-0 flex-col rounded-2xl border border-[#d7e2de] bg-white shadow-[0_14px_38px_rgba(35,58,53,0.08)]">
             <div className="flex flex-col gap-4 border-b border-[#d7e2de] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <div className="text-xs font-medium text-[#61766f]">Archive ledger</div>
@@ -716,7 +716,7 @@ function App() {
                           <span>{backendStatus === 'local' ? 'READ local record' : `GET /api/archives/${archive.id}`}</span>
                           <span className="text-[#7ee0b4]">record detail</span>
                         </div>
-                        <pre className="max-h-64 overflow-auto whitespace-pre-wrap px-3 py-3 font-mono text-[11px] leading-5 text-[#a6e8ca]">{JSON.stringify(inspectedArchive.payload, null, 2)}</pre>
+                        <pre className="max-h-64 overflow-auto whitespace-pre-wrap px-3 py-3 font-mono text-[11px] leading-5 text-[#a6e8ca]" tabIndex={0} aria-label="Archive inspection payload">{JSON.stringify(inspectedArchive.payload, null, 2)}</pre>
                       </div>
                     )}
                   </article>
