@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -156,6 +156,11 @@ function timeAgo(value: string) {
 
 function App() {
   const [isLoading, setIsLoading] = useState(false)
+  // Synchronous re-entry latches: useState-backed `disabled` only applies after
+  // React flushes a render, so a rapid double-click enters the async handler
+  // twice before the button ever disables — duplicating the archive write.
+  const submitInFlight = useRef(false)
+  const deleteInFlight = useRef<Set<string>>(new Set())
   const [createdArchives, setCreatedArchives] = useState<string[]>([])
   const [archiveFeed, setArchiveFeed] = useState<ArchiveRecord[]>([])
   const [feedLoading, setFeedLoading] = useState(false)
@@ -291,6 +296,8 @@ function App() {
       toast({ title: 'Read-only degraded archive', description: 'Writes fail closed because production storage is unavailable.', variant: 'destructive', duration: 5000 })
       return
     }
+    if (deleteInFlight.current.has(id)) return
+    deleteInFlight.current.add(id)
     setDeletingId(id)
     try {
       if (backendStatus === 'local') {
@@ -316,6 +323,7 @@ function App() {
     } catch (error) {
       toast({ title: 'Delete failed', description: error instanceof Error ? error.message : 'Unknown error', variant: 'destructive' })
     } finally {
+      deleteInFlight.current.delete(id)
       setDeletingId(null)
     }
   }
@@ -373,6 +381,8 @@ function App() {
       toast({ title: 'Read-only degraded archive', description: 'This telemetry was not written: production storage is unavailable and the API fails closed.', variant: 'destructive', duration: 7000 })
       return
     }
+    if (submitInFlight.current) return
+    submitInFlight.current = true
     setIsLoading(true)
     try {
       const isEditing = Boolean(editingArchiveId)
@@ -450,6 +460,7 @@ function App() {
       }
       toast({ title: 'Archive request failed', description: errorMessage, variant: 'destructive', duration: 9000 })
     } finally {
+      submitInFlight.current = false
       setIsLoading(false)
     }
   }
