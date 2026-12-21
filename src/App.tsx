@@ -164,7 +164,7 @@ function App() {
   const [createdArchives, setCreatedArchives] = useState<string[]>([])
   const [archiveFeed, setArchiveFeed] = useState<ArchiveRecord[]>([])
   const [feedLoading, setFeedLoading] = useState(false)
-  const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [deletingIds, setDeletingIds] = useState<Set<string>>(() => new Set())
   const [editingArchiveId, setEditingArchiveId] = useState<string | null>(null)
   const [backendStatus, setBackendStatus] = useState<BackendStatus>(STATIC_BROWSER_LOCAL ? 'local' : 'checking')
   const [latencyMs, setLatencyMs] = useState<number | null>(null)
@@ -298,7 +298,7 @@ function App() {
     }
     if (deleteInFlight.current.has(id)) return
     deleteInFlight.current.add(id)
-    setDeletingId(id)
+    setDeletingIds(previous => new Set(previous).add(id))
     try {
       if (backendStatus === 'local') {
         writeLocalArchives(readLocalArchives().filter(archive => archive.id !== id))
@@ -324,7 +324,11 @@ function App() {
       toast({ title: 'Delete failed', description: error instanceof Error ? error.message : 'Unknown error', variant: 'destructive' })
     } finally {
       deleteInFlight.current.delete(id)
-      setDeletingId(null)
+      setDeletingIds(previous => {
+        const next = new Set(previous)
+        next.delete(id)
+        return next
+      })
     }
   }
 
@@ -699,9 +703,9 @@ function App() {
                             <FilePenLine className="h-3.5 w-3.5" /> Edit
                           </Button>
                         </span>
-                        <span className={`inline-flex ${degradedReadOnly || deletingId === archive.id ? 'cursor-not-allowed' : ''}`}>
-                          <Button type="button" variant="ghost" size="sm" onClick={() => deleteArchive(archive.id)} disabled={degradedReadOnly || deletingId === archive.id} className="rounded-full text-xs font-medium text-[#b42318] hover:bg-[#fff1ef] active:bg-[#f8dcd8] hover:text-[#8f1d14] disabled:cursor-not-allowed disabled:opacity-45">
-                            {deletingId === archive.id ? <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" /> : <Trash2 className="h-3.5 w-3.5" />} Delete
+                        <span className={`inline-flex ${degradedReadOnly || deletingIds.has(archive.id) ? 'cursor-not-allowed' : ''}`}>
+                          <Button type="button" variant="ghost" size="sm" onClick={() => deleteArchive(archive.id)} disabled={degradedReadOnly || deletingIds.has(archive.id)} className="rounded-full text-xs font-medium text-[#b42318] hover:bg-[#fff1ef] active:bg-[#f8dcd8] hover:text-[#8f1d14] disabled:cursor-not-allowed disabled:opacity-45">
+                            {deletingIds.has(archive.id) ? <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" /> : <Trash2 className="h-3.5 w-3.5" />} Delete
                           </Button>
                         </span>
                       </div>
