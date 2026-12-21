@@ -31,7 +31,7 @@ export default class ErrorBoundary extends Component<Props, State> {
   render() {
     if (!this.state.hasError) return this.props.children
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#f4f8f6] px-4">
+      <main className="min-h-screen flex items-center justify-center bg-[#f4f8f6] px-4">
         <div className="max-w-md w-full text-center bg-white border border-[#d7e2de] rounded-2xl shadow-lg p-8">
           <h1 className="text-xl font-semibold text-[#172422] mb-2">Something went wrong</h1>
           <p className="text-sm text-[#52665f] mb-2">
@@ -46,7 +46,7 @@ export default class ErrorBoundary extends Component<Props, State> {
             Reload console
           </button>
         </div>
-      </div>
+      </main>
     )
   }
 }

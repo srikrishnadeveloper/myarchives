@@ -79,6 +79,13 @@ if (!/grid grid-cols-1 min-\[380px\]:grid-cols-\[1fr_118px\]/.test(source)) {
   console.log('PASS narrow reading/unit grid stacks below 380px')
 }
 
+if (!/return \(\s*<main className="min-h-screen/.test(boundarySource) || !/<\/main>/.test(boundarySource)) {
+  console.error('FAIL boundary fallback does not preserve a main landmark')
+  failed = true
+} else {
+  console.log('PASS boundary fallback preserves a main landmark')
+}
+
 if (!/font-mono break-all">\{this\.state\.message\}/.test(boundarySource) || !/text-\[#52665f\] mb-6 font-mono/.test(boundarySource)) {
   console.error('FAIL boundary diagnostic text does not meet small-text contrast requirements')
   failed = true
@@ -93,6 +100,6 @@ if (/Nothing was lost/.test(boundarySource)) {
   console.log('PASS boundary avoids overclaiming submission durability')
 }
 
-const totalPins = expectedFields.length + checkboxLabels.length + scrollPins.length + 6
+const totalPins = expectedFields.length + checkboxLabels.length + scrollPins.length + 7
 if (failed) process.exit(1)
 console.log(`${totalPins}/${totalPins} accessibility pins passed`)
