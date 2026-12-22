@@ -12,7 +12,8 @@
     "test:topology": "node scripts/check-static-topology.mjs",
     "preview": "vite preview",
     "test:latches": "node scripts/check-mutation-latches.mjs",
-    "test:security": "node scripts/check-security-policy.mjs"
+    "test:security": "node scripts/check-security-policy.mjs",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@fontsource/ibm-plex-mono": "^5.3.2",

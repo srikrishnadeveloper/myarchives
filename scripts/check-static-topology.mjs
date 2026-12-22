@@ -30,5 +30,48 @@ if (!source.includes("setHealthInfo({ status: 'browser-local fallback'")) {
   console.log('PASS runtime health-failure browser-local fallback retained')
 }
 
+
+if (/setInterval\s*\(/.test(source)) {
+  console.error('FAIL health probing must not run on a recurring interval')
+  failed = true
+} else {
+  console.log('PASS health probing has no recurring interval')
+}
+
+if (!source.includes('void checkBackendHealth()\n    // eslint-disable-next-line react-hooks/exhaustive-deps')) {
+  console.error('FAIL exactly one initial automatic health probe is not pinned')
+  failed = true
+} else {
+  console.log('PASS initial automatic health probe retained')
+}
+
+if (!source.includes("backendStatus === 'local' && (") || !source.includes('Retry API')) {
+  console.error('FAIL user-directed retry control missing from runtime fallback')
+  failed = true
+} else {
+  console.log('PASS runtime fallback exposes user-directed API retry')
+}
+
+if (!/if \(healthCheckInFlight\.current\) return\s+healthCheckInFlight\.current = true/.test(source)) {
+  console.error('FAIL health retry can overlap itself')
+  failed = true
+} else {
+  console.log('PASS health retry is synchronously non-overlapping')
+}
+
+if (!source.includes("void loadArchives('online')")) {
+  console.error('FAIL successful retry can keep feeding stale local data after API recovery')
+  failed = true
+} else {
+  console.log('PASS successful retry reloads remote archive evidence')
+}
+
+if (/onClick=\{loadArchives\}/.test(source)) {
+  console.error('FAIL ledger refresh passes the click event as a status override')
+  failed = true
+} else {
+  console.log('PASS ledger refresh cannot mistake a click event for backend status')
+}
+
 if (failed) process.exit(1)
-console.log('3/3 static-topology pins passed')
+console.log('9/9 static-topology pins passed')

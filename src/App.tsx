@@ -161,12 +161,14 @@ function App() {
   // twice before the button ever disables — duplicating the archive write.
   const submitInFlight = useRef(false)
   const deleteInFlight = useRef<Set<string>>(new Set())
+  const healthCheckInFlight = useRef(false)
   const [createdArchives, setCreatedArchives] = useState<string[]>([])
   const [archiveFeed, setArchiveFeed] = useState<ArchiveRecord[]>([])
   const [feedLoading, setFeedLoading] = useState(false)
   const [deletingIds, setDeletingIds] = useState<Set<string>>(() => new Set())
   const [editingArchiveId, setEditingArchiveId] = useState<string | null>(null)
   const [backendStatus, setBackendStatus] = useState<BackendStatus>(STATIC_BROWSER_LOCAL ? 'local' : 'checking')
+  const [healthChecking, setHealthChecking] = useState(false)
   const [latencyMs, setLatencyMs] = useState<number | null>(null)
   const [lastSync, setLastSync] = useState<Date | null>(null)
   const [healthInfo, setHealthInfo] = useState<HealthInfo | null>(STATIC_BROWSER_LOCAL ? { status: 'browser-local static demo', service: 'localStorage telemetry store', demo: true } : null)
@@ -219,8 +221,9 @@ function App() {
     setFeedLoading(false)
   }
 
-  const loadArchives = async () => {
-    if (backendStatus === 'local') {
+  const loadArchives = async (statusOverride?: BackendStatus) => {
+    const effectiveBackendStatus = statusOverride ?? backendStatus
+    if (effectiveBackendStatus === 'local') {
       loadLocalArchives()
       return
     }
@@ -254,8 +257,11 @@ function App() {
       loadLocalArchives()
       return
     }
-    const started = performance.now()
+    if (healthCheckInFlight.current) return
+    healthCheckInFlight.current = true
+    setHealthChecking(true)
     try {
+      const started = performance.now()
       const response = await fetch(`${API_BASE_URL}/health`, {
         method: 'GET',
         headers: {
@@ -270,7 +276,7 @@ function App() {
       if (response.ok) {
         setHealthInfo(await response.json().catch(() => null))
         setBackendStatus('online')
-        void loadArchives()
+        void loadArchives('online')
       } else {
         setBackendStatus('local')
         setHealthInfo({ status: 'browser-local fallback', service: 'localStorage telemetry store', demo: true })
@@ -281,13 +287,16 @@ function App() {
       setBackendStatus('local')
       setHealthInfo({ status: 'browser-local fallback', service: 'localStorage telemetry store', demo: true })
       loadLocalArchives()
+    } finally {
+      healthCheckInFlight.current = false
+      setHealthChecking(false)
     }
   }
 
   useEffect(() => {
+    // Initial mode selection needs one probe. Continuous re-probing would turn
+    // every visitor into a Render keep-alive loop, so recovery is explicit.
     void checkBackendHealth()
-    const healthCheckInterval = setInterval(() => void checkBackendHealth(), 30000)
-    return () => clearInterval(healthCheckInterval)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -653,7 +662,12 @@ function App() {
                 <div className="hidden rounded-full border border-[#d7e2de] px-3 py-1.5 font-mono text-xs text-[#526760] sm:block">
                   {stats.calibrated}/{stats.total} calibrated · {stats.averageBattery === null ? '—' : `${stats.averageBattery}% avg battery`}
                 </div>
-                <Button type="button" variant="outline" onClick={loadArchives} disabled={feedLoading} className="rounded-full border-[#cbd8d4] bg-transparent text-[#172422] hover:bg-[#eef4f1] active:bg-[#dfe9e6] hover:text-[#172422]">
+                {!STATIC_BROWSER_LOCAL && backendStatus === 'local' && (
+                  <Button type="button" variant="outline" onClick={() => void checkBackendHealth()} disabled={healthChecking} aria-label="Retry archive API health check" className="rounded-full border-[#cbd8d4] bg-transparent text-[#172422] hover:bg-[#eef4f1] active:bg-[#dfe9e6] hover:text-[#172422]">
+                    {healthChecking ? <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" /> : <RadioTower className="h-4 w-4" />} Retry API
+                  </Button>
+                )}
+                <Button type="button" variant="outline" onClick={() => void loadArchives()} disabled={feedLoading} className="rounded-full border-[#cbd8d4] bg-transparent text-[#172422] hover:bg-[#eef4f1] active:bg-[#dfe9e6] hover:text-[#172422]">
                   <RefreshCw className={`h-4 w-4 ${feedLoading ? 'animate-spin motion-reduce:animate-none' : ''}`} /> Refresh
                 </Button>
               </div>
@@ -729,7 +743,7 @@ function App() {
               <span className="text-[#526760]">{healthInfo ? JSON.stringify({ status: healthInfo.status, service: healthInfo.service, demo: healthInfo.demo }) : '{"status":"checking"}'}</span>
             </div>
             <div className="flex flex-col gap-2 border-t border-[#d7e2de] px-5 py-4 font-mono text-[11px] text-[#52665f] sm:flex-row sm:items-center sm:justify-between">
-              <span className="flex items-center gap-2"><RadioTower className="h-3.5 w-3.5 text-[#237655]" />{backendStatus === 'local' ? 'explicit browser-local fallback · full CRUD visible in the interface' : feedDegraded ? 'degraded archive API · read-only inspection; writes fail closed' : ARCHIVE_DEMO ? 'explicit demo archive API · full CRUD visible in the interface' : 'archive API · full CRUD visible in the interface'}</span>
+              <span className="flex items-center gap-2"><RadioTower className="h-3.5 w-3.5 text-[#237655]" />{backendStatus === 'local' ? (STATIC_BROWSER_LOCAL ? 'explicit browser-local static demo · full CRUD visible in the interface' : 'explicit browser-local fallback · full CRUD visible · API retry is user-directed') : feedDegraded ? 'degraded archive API · read-only inspection; writes fail closed' : ARCHIVE_DEMO ? 'explicit demo archive API · full CRUD visible in the interface' : 'archive API · full CRUD visible in the interface'}</span>
               <span className="flex items-center gap-2"><ShieldCheck className="h-3.5 w-3.5 text-[#9a5b13]" />validated numeric payload · battery constrained 0-100</span>
             </div>
             {createdArchives.length > 0 && (
