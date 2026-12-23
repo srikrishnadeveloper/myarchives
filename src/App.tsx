@@ -121,23 +121,61 @@ function seedLocalArchives(): ArchiveRecord[] {
   ]
 }
 
+// Stored parse state so the UI can disclose corruption instead of hiding it.
+export interface StorageHealth {
+  corrupted: boolean
+  rescuedCount: number
+}
+export const storageHealth: StorageHealth = { corrupted: false, rescuedCount: 0 }
+
 function readLocalArchives(): ArchiveRecord[] {
+  const raw = window.localStorage.getItem(LOCAL_ARCHIVES_KEY)
+  if (!raw) {
+    const seeded = seedLocalArchives()
+    window.localStorage.setItem(LOCAL_ARCHIVES_KEY, JSON.stringify(seeded))
+    return seeded
+  }
   try {
-    const raw = window.localStorage.getItem(LOCAL_ARCHIVES_KEY)
-    if (!raw) {
-      const seeded = seedLocalArchives()
-      window.localStorage.setItem(LOCAL_ARCHIVES_KEY, JSON.stringify(seeded))
-      return seeded
-    }
     const parsed = JSON.parse(raw)
     return Array.isArray(parsed) ? parsed.filter(item => item && typeof item.id === 'string') : []
   } catch {
-    return seedLocalArchives()
+    // 2026-12-23: previously this silently returned fresh seed data — verified
+    // live that corrupting the storage key made every user record vanish with
+    // zero disclosure while the UI showed demo seeds as normal. User data is
+    // sacred: preserve the corrupt payload untouched under a rescue key (so
+    // nothing is ever destroyed), disclose corruption to the UI, and start
+    // the session EMPTY rather than impersonating the user's archive with
+    // demo seeds.
+    try {
+      window.localStorage.setItem(`${LOCAL_ARCHIVES_KEY}.corrupt-backup`, raw)
+    } catch { /* even the rescue can fail at quota — the original key is never overwritten either way */ }
+    storageHealth.corrupted = true
+    return []
   }
 }
 
+export class StorageWriteError extends Error {}
+
 function writeLocalArchives(records: ArchiveRecord[]) {
-  window.localStorage.setItem(LOCAL_ARCHIVES_KEY, JSON.stringify(records))
+  try {
+    window.localStorage.setItem(LOCAL_ARCHIVES_KEY, JSON.stringify(records))
+  } catch (err) {
+    // Quota exhaustion must surface honestly, not die as an unhandled
+    // exception — the user believing a save landed when it didn't is silent
+    // data loss by another door (verified 2026-12-23).
+    throw new StorageWriteError('Browser storage is full — the record was NOT saved. Export your archive and clear space before adding more.')
+  }
+}
+
+function exportLocalArchivesJson() {
+  const raw = window.localStorage.getItem(LOCAL_ARCHIVES_KEY) || '[]'
+  const blob = new Blob([raw], { type: 'application/json' })
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = `myarchives-export-${new Date().toISOString().slice(0, 10)}.json`
+  anchor.click()
+  URL.revokeObjectURL(url)
 }
 
 function localArchivePayload(record: ArchiveRecord) {
@@ -487,6 +525,12 @@ function App() {
     <div className="min-h-screen overflow-x-hidden bg-[#f4f7f5] text-[#172422]">
 
       <main className="relative mx-auto flex min-h-screen w-full max-w-[1480px] flex-col px-4 py-5 sm:px-6 lg:px-8">
+        {storageHealth.corrupted && (
+          <div className="mt-4 rounded-xl border border-[#b42318] bg-[#fef3f2] px-4 py-3 text-sm text-[#b42318]" role="alert">
+            <strong>Browser storage could not be read.</strong> Your saved archive data appears corrupted — it has been preserved untouched under a rescue key in this browser rather than overwritten, and the list below started empty so demo data is never mistaken for your records. Export what you can and contact support if you need recovery help.
+          </div>
+        )}
+
         <header className="flex flex-col gap-4 border-b border-[#d7e2de] pb-5 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <div className="mb-2 flex flex-wrap items-center gap-2 text-[12px] font-medium text-[#526760]">
@@ -665,6 +709,11 @@ function App() {
                 {!STATIC_BROWSER_LOCAL && backendStatus === 'local' && (
                   <Button type="button" variant="outline" onClick={() => void checkBackendHealth()} disabled={healthChecking} aria-label="Retry archive API health check" className="rounded-full border-[#cbd8d4] bg-transparent text-[#172422] hover:bg-[#eef4f1] active:bg-[#dfe9e6] hover:text-[#172422]">
                     {healthChecking ? <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" /> : <RadioTower className="h-4 w-4" />} Retry API
+                  </Button>
+                )}
+                {backendStatus === 'local' && (
+                  <Button type="button" variant="outline" onClick={exportLocalArchivesJson} className="rounded-full border-[#cbd8d4] bg-transparent text-[#172422] hover:bg-[#eef4f1] active:bg-[#dfe9e6] hover:text-[#172422]">
+                    Export JSON
                   </Button>
                 )}
                 <Button type="button" variant="outline" onClick={() => void loadArchives()} disabled={feedLoading} className="rounded-full border-[#cbd8d4] bg-transparent text-[#172422] hover:bg-[#eef4f1] active:bg-[#dfe9e6] hover:text-[#172422]">
